@@ -19,14 +19,14 @@ import { tapBase } from '../../src/core/tap-base';
 /** The address of the TAP. */
 const DAEMON = tapBase();
 
-/** One input of an M457, as GET /api/premix gives it. */
-export interface PreIn { flow: string; label: string; sens_db: number; level_db: number; a: boolean; b: boolean; dbfs: number[] }
-/** One M457, as GET /api/premix gives it. */
-export interface Mixer { id: string; inputs: PreIn[]; out_a: string; out_b: string; a_dbfs: number[]; b_dbfs: number[]; channels: number; error: string }
-/** One channel of the M457A, as GET /api/premix gives it. */
-export interface MasterCh { source: 'mix' | 'ext'; ext: string; ext_label: string; level_db: number; dbfs: number[]; out_flow: string; out_label: string }
-/** The whole state of GET /api/premix. Why: the faces draw from this one object. */
-export interface PreMix { mixers: Record<string, Mixer>; master: { a: MasterCh; b: MasterCh } }
+/**
+ * The types of GET and POST /api/premix come from the Rust structs of the TAP (rust/src/types.rs and body.rs →
+ * tools/gen-types.mjs of the XTM → api-types.ts). A field renamed in Rust then fails the type check here (#22).
+ */
+export type { PreIn, Mixer, MasterCh, Master, Source, PreMixPost, InputSet, MasterSet, MixerId, Bus } from './api-types';
+import type { PreIn, Mixer, MasterCh, PreMix as PreMixReply, PreMixPost } from './api-types';
+/** The state the faces draw from: the pre-mixers and the master of the reply. Why: the ranges are fixed in the faces. */
+export type PreMix = Pick<PreMixReply, 'mixers' | 'master'>;
 
 /** The ids of the two pre-mixers. */
 export const MIXERS = ['M457', 'M457.2'];
@@ -64,7 +64,7 @@ class PreMixClient {
     if (this.busy) return;
     this.busy = true;
     try {
-      const d = await (await fetch(`${DAEMON}/api/premix`, { cache: 'no-store' })).json();
+      const d: Partial<PreMixReply> = await (await fetch(`${DAEMON}/api/premix`, { cache: 'no-store' })).json();
       this.s = { mixers: d.mixers ?? {}, master: d.master ?? { a: freshCh(), b: freshCh() } };
       this.online = true;
       this.stamp++;
@@ -82,12 +82,14 @@ class PreMixClient {
   }
 
   /** Sends a change ({id, input, …} or {id: 'M457A', ch, …}) and shows it at once. Why: each knob, key and pick of the faces goes through here. */
-  set(body: Record<string, unknown>): void {
+  set(body: PreMixPost): void {
     if (!this.online) return;
-    if (body.id === 'M457A') Object.assign(this.s.master[body.ch as 'a' | 'b'], body);
-    else {
-      const m = (this.s.mixers[body.id as string] ??= freshMixer(body.id as string));
-      Object.assign(m.inputs[(body.input as number) - 1], body);
+    if (body.id === 'M457A') {
+      const { id: _id, ch, ...keys } = body;
+      Object.assign(this.s.master[ch], keys);
+    } else {
+      const { id, input, ...keys } = body;
+      Object.assign((this.s.mixers[id] ??= freshMixer(id)).inputs[input - 1], keys);
     }
     this.stamp++;
     void fetch(`${DAEMON}/api/premix`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })

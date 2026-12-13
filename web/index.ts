@@ -16,7 +16,7 @@ import { patchRack } from '../../src/modules/rack-patch';
 import { installKnobDefs, toT, fromT, moveVane, fitVus, type PanelKnob } from '../../src/modules/insert-rack';
 import { racks } from '../../src/audio/engine/racks';
 import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
-import { premix, MIXERS, busName, setBusName, BUS_NAMES } from './premix';
+import { premix, MIXERS, busName, setBusName, BUS_NAMES, type Bus, type MixerId } from './premix';
 import { setDotName } from '../../src/views/xtm/lib/dot-name';
 import { openDotKeyboard } from '../../src/views/xtm/lib/dot-keyboard';
 import { m457Html, sensKnob, levelKnob, tapes } from './M457';
@@ -30,7 +30,7 @@ function knobOf(id: string, key: string): { k: PanelKnob; now: number; send: (v:
     const n = +m[2], inp = premix.mixer(id).inputs[n - 1];
     const k = m[1] === 's' ? sensKnob(n, 0) : levelKnob(n, 0);
     const field = m[1] === 's' ? 'sens_db' : 'level_db';
-    return { k, now: inp[field], send: (v) => premix.set({ id, input: n, [field]: v }) };
+    return { k, now: inp[field], send: (v) => premix.set({ id: id as MixerId, input: n, [field]: v }) };
   }
   if (mm && id === 'M457A') {
     const ch = mm[1] as 'a' | 'b';
@@ -56,8 +56,8 @@ export class PreMixView {
     this.el.addEventListener('change', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-pm-input], select[data-pm-ext]');
       if (!t) return;
-      if (t.dataset.pmExt) premix.set({ id: 'M457A', ch: t.dataset.pmExt, ext: t.value, ...(t.value ? { source: 'ext' } : {}) });
-      else premix.set({ id: t.dataset.pmMixer, input: +t.dataset.pmInput!, flow: t.value });
+      if (t.dataset.pmExt) premix.set({ id: 'M457A', ch: t.dataset.pmExt as Bus, ext: t.value, ...(t.value ? { source: 'ext' } : {}) });
+      else premix.set({ id: t.dataset.pmMixer as MixerId, input: +t.dataset.pmInput!, flow: t.value });
     });
     this.el.addEventListener('click', (e) => {
       const tp = (e.target as HTMLElement).closest<HTMLElement>('.pm-tape[data-mtape]');
@@ -79,8 +79,8 @@ export class PreMixView {
       if (!b || !premix.online) return;
       const id = b.dataset.irMod!, key = b.dataset.irKey!;
       const ab = /^([ab])(\d)$/.exec(key), src = /^src_([ab])$/.exec(key);
-      if (ab) { const n = +ab[2], i = premix.mixer(id).inputs[n - 1]; premix.set({ id, input: n, [ab[1]]: !i[ab[1] as 'a' | 'b'] }); }
-      else if (src) premix.set({ id: 'M457A', ch: src[1], source: b.dataset.irVal === '1' ? 'ext' : 'mix' });
+      if (ab) { const n = +ab[2], i = premix.mixer(id).inputs[n - 1]; premix.set({ id: id as MixerId, input: n, [ab[1]]: !i[ab[1] as Bus] }); }
+      else if (src) premix.set({ id: 'M457A', ch: src[1] as Bus, source: b.dataset.irVal === '1' ? 'ext' : 'mix' });
       this.render();
     });
     this.el.addEventListener('pointerdown', (e) => this.drag(e));
