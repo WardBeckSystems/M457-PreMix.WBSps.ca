@@ -1,5 +1,7 @@
 /* PRE-MIX rack (PreMix.WBSps.ca): M457 4×2 pre-mixers and the M457A master; the panel kit draws the faces */
 .pm-mod .pm-err { color: #ffb347; }
 .pm-bus { display: block; font: 800 calc(0.55rem + 2pt)/1 'Helvetica Neue', Helvetica, Arial, sans-serif; color: var(--wbs-legend, #ea580c); text-align: center; white-space: nowrap; }
-.pm-bus-name { display: block; width: 100%; height: 16px; cursor: pointer; }
+/* the name of the channel: as wide as the module's other screens, its height from its width (user, 2026-12-13: "always
+   sticky east west"; the shared rule: css/components/dot-name.css) */
+.pm-bus-name { display: block; cursor: pointer; }
 .pm-tape { height: calc(var(--u, 4px) * 7); font-size: calc(var(--u, 4px) * 2.7); line-height: 1; } /* the tape itself: the XTM's masking-tape.css */

@@ -26,7 +26,8 @@ const [VW, VH] = vuSize(STRIP); // The VU of the M466M / M467, always that size.
 const channel = (ch: 'a' | 'b'): PanelItem[] => {
   const cx = STRIP / 2, C = ch.toUpperCase();
   return [
-    { kind: 'html', key: `name_${ch}`, at: [cx, 124], w: 30 },
+    // The name screen is as wide as the UNITY INPUT screen (user, 2026-12-13: "always sticky east west").
+    { kind: 'html', key: `name_${ch}`, at: [cx, 124], w: 34 },
     // The VU on the left, and SW10 (MIX / EXT) next to it.
     { kind: 'vu', at: [cx - 7, 116 - VH / 2], w: VW, h: VH, meter: `vu_${ch}` },
     { kind: 'push', key: `src_${ch}`, label: `CHANNEL ${C}: the M457s' bus ${C}`, at: [cx + 11, 106], d: 7, colour: 'black', value: 0 },
