@@ -80,7 +80,9 @@ fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
                 on.push(format!("INPUT {} SENSITIVITY {} MIXER LEVEL {}", k + 1, db(&i["sens_db"]), db(&i["level_db"])));
             }
             let what = if on.is_empty() { "no input assigned".to_string() } else { on.join(", ") };
-            return Some(h.step(format!("{id} 4x2 Pre-Mixer: {what}, summed onto bus {}", bus.to_uppercase())));
+            let h = h.step(format!("{id} 4x2 Pre-Mixer: {what}, summed onto bus {}", bus.to_uppercase()));
+            // No input assigned: the bus waits for one by design (idle on the signal map, XTM #25).
+            return Some(if on.is_empty() { h.idle() } else { h });
         }
     }
     for bus in ["a", "b"] {
