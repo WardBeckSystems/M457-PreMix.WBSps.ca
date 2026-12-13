@@ -4,8 +4,9 @@
 //! Why a separate file: the API reads and changes the rack, but does not play audio or touch the disk itself.
 //! Used by: lib.rs (re-exports `status`, `post`, `devices`), plugin.rs.
 
+use crate::body::{parse, Bus, MixerId, PreMixPost};
 use crate::store::save;
-use crate::{master_id, out_id, own_flows, rack, LEVEL_RANGE, MIXERS, REV, SENS_RANGE};
+use crate::{master_id, out_id, rack, types, Rack, LEVEL_RANGE, MIXERS, REV, SENS_RANGE};
 use serde_json::{json, Map, Value};
 use std::sync::atomic::Ordering;
 use wbs_rackio::lock;
@@ -19,26 +20,37 @@ fn db(v: &[f32]) -> Vec<f64> {
 ///
 /// Why: the MIX face of the XTM draws from this answer, and each POST answers with it.
 pub fn status() -> Value {
-    let r = lock(rack());
-    let mixers: Map<String, Value> = MIXERS
+    serde_json::to_value(reply(&lock(rack()))).unwrap_or(Value::Null)
+}
+
+/// Gives the typed reply of rack `r` (types.rs). Why: `status` sends it, and the tests compare it with the old JSON.
+pub(crate) fn reply(r: &Rack) -> types::PreMix {
+    let mixers = MIXERS
         .iter()
         .zip(&r.mixers)
         .map(|(id, m)| {
-            let inputs: Vec<Value> = m
+            let inputs = m
                 .inputs
                 .iter()
-                .map(|i| json!({"flow": i.flow, "label": i.label, "sens_db": i.sens_db, "level_db": i.level_db, "a": i.a, "b": i.b, "dbfs": db(&i.peak)}))
+                .map(|i| types::PreIn { flow: i.flow.clone(), label: i.label.clone(), sens_db: i.sens_db, level_db: i.level_db, a: i.a, b: i.b, dbfs: db(&i.peak) })
                 .collect();
-            (id.to_string(), json!({"id": id, "inputs": inputs, "out_a": out_id(id, "a"), "out_b": out_id(id, "b"),
-                "a_dbfs": db(&m.peak[0]), "b_dbfs": db(&m.peak[1]), "channels": m.channels, "error": m.error}))
+            let mixer = types::Mixer { id: id.to_string(), inputs, out_a: out_id(id, "a"), out_b: out_id(id, "b"), a_dbfs: db(&m.peak[0]), b_dbfs: db(&m.peak[1]), channels: m.channels, error: m.error.clone() };
+            (id.to_string(), mixer)
         })
         .collect();
     let chan = |k: usize, bus: &str| {
         let c = &r.master[k];
-        json!({"source": if c.ext_source { "ext" } else { "mix" }, "ext": c.ext, "ext_label": c.ext_label, "level_db": c.level_db,
-            "dbfs": db(&c.peak), "out_flow": master_id(bus), "out_label": format!("M457A MASTER {}", bus.to_uppercase())})
+        types::MasterCh {
+            source: if c.ext_source { types::Source::Ext } else { types::Source::Mix },
+            ext: c.ext.clone(),
+            ext_label: c.ext_label.clone(),
+            level_db: c.level_db,
+            dbfs: db(&c.peak),
+            out_flow: master_id(bus),
+            out_label: format!("M457A MASTER {}", bus.to_uppercase()),
+        }
     };
-    json!({"mixers": mixers, "master": {"a": chan(0, "a"), "b": chan(1, "b")}, "sens_range": SENS_RANGE, "level_range": LEVEL_RANGE})
+    types::PreMix { mixers, master: types::Master { a: chan(0, "a"), b: chan(1, "b") }, sens_range: SENS_RANGE, level_range: LEVEL_RANGE }
 }
 
 /// Gives the devices of the rack (GET /api/plugins): the two M457 pre-mixers and the M457A master.
@@ -81,75 +93,60 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
     v
 }
 
-/// Reads number `k` of a POST body and holds it in range `r`. None when the key is not there.
-fn num(d: &Map<String, Value>, k: &str, r: [f64; 2]) -> Result<Option<f64>, String> {
-    match d.get(k) {
-        None => Ok(None),
-        Some(v) => v.as_f64().map(|x| Some(x.clamp(r[0], r[1]))).ok_or_else(|| format!("{k} must be a number ({} … {})", r[0], r[1])),
-    }
-}
-
 /// Does one POST /api/premix: an input of an M457, or a channel of the M457A. Saves premix.json and answers with the
 /// whole state.
 ///
-/// Why: each knob, key and pick of the MIX face comes here. A new flow tells the worker to open the receivers again.
+/// Why: each knob, key and pick of the MIX face comes here. `body::parse` reads the whole body first, so a bad key
+/// changes nothing. A new flow tells the worker to open the receivers again.
 pub fn post(d: &Map<String, Value>) -> Result<Value, String> {
-    let id = d.get("id").and_then(Value::as_str).ok_or("id is missing (M457, M457.2, M457A)")?;
-    let own = own_flows();
-    let flow_of = |k: &str| -> Result<Option<String>, String> {
-        let Some(v) = d.get(k) else { return Ok(None) };
-        let v = v.as_str().ok_or(format!("{k} must be a flow id or \"\""))?.trim().to_string();
-        if own.contains(&v) {
-            return Err(format!("{id} cannot take the rack's own output {v}"));
-        }
-        Ok(Some(v))
-    };
-    if id == "M457A" {
-        let k = match d.get("ch").and_then(Value::as_str) { Some("a") => 0, Some("b") => 1, _ => return Err("ch must be a or b".into()) };
-        let ext = flow_of("ext")?;
-        let mut r = lock(rack());
-        let c = &mut r.master[k];
-        if let Some(s) = d.get("source") {
-            c.ext_source = match s.as_str() { Some("mix") => false, Some("ext") => true, _ => return Err("source must be mix or ext".into()) };
-        }
-        if let Some(e) = ext {
-            if c.ext != e {
-                c.ext = e;
-                c.ext_label.clear();
-                REV.fetch_add(1, Ordering::AcqRel);
+    apply(&mut lock(rack()), parse(d)?);
+    save();
+    Ok(status())
+}
+
+/// Applies a typed POST body to rack `r`. Why: `post` and the tests share it.
+pub(crate) fn apply(r: &mut Rack, body: PreMixPost) {
+    match body {
+        PreMixPost::Master(m) => {
+            let c = &mut r.master[if m.ch == Bus::A { 0 } else { 1 }];
+            if let Some(s) = m.source {
+                c.ext_source = s == types::Source::Ext;
+            }
+            if let Some(e) = m.ext {
+                if c.ext != e {
+                    c.ext = e;
+                    c.ext_label.clear();
+                    REV.fetch_add(1, Ordering::AcqRel);
+                }
+            }
+            if let Some(l) = m.level_db {
+                c.level_db = l;
             }
         }
-        if let Some(l) = num(d, "level_db", LEVEL_RANGE)? {
-            c.level_db = l;
-        }
-    } else {
-        let m = MIXERS.iter().position(|x| *x == id).ok_or_else(|| format!("no pre-mixer '{id}' (M457, M457.2, M457A)"))?;
-        let n = d.get("input").and_then(Value::as_u64).filter(|n| (1..=4).contains(n)).ok_or("input must be 1 … 4")? as usize - 1;
-        let flow = flow_of("flow")?;
-        let mut r = lock(rack());
-        let i = &mut r.mixers[m].inputs[n];
-        if let Some(f) = flow {
-            if i.flow != f {
-                i.flow = f;
-                i.label.clear();
-                i.peak.clear();
-                REV.fetch_add(1, Ordering::AcqRel);
+        PreMixPost::Input(s) => {
+            let i = &mut r.mixers[if s.id == MixerId::M457 { 0 } else { 1 }].inputs[s.input - 1];
+            if let Some(f) = s.flow {
+                if i.flow != f {
+                    i.flow = f;
+                    i.label.clear();
+                    i.peak.clear();
+                    REV.fetch_add(1, Ordering::AcqRel);
+                }
             }
-        }
-        if let Some(s) = num(d, "sens_db", SENS_RANGE)? {
-            i.sens_db = s;
-        }
-        if let Some(l) = num(d, "level_db", LEVEL_RANGE)? {
-            i.level_db = l;
-        }
-        for (k, b) in [("a", &mut i.a), ("b", &mut i.b)] {
-            if let Some(v) = d.get(k) {
-                *b = wbs_pyshim::truthy(v);
+            if let Some(v) = s.sens_db {
+                i.sens_db = v;
+            }
+            if let Some(v) = s.level_db {
+                i.level_db = v;
+            }
+            if let Some(v) = s.a {
+                i.a = v;
+            }
+            if let Some(v) = s.b {
+                i.b = v;
             }
         }
     }
-    save();
-    Ok(status())
 }
 
 #[cfg(test)]

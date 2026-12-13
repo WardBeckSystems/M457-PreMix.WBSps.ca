@@ -1,0 +1,131 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PreMixPost",
+  "description": "The POST /api/premix body: one input of an M457, or one channel of the M457A. Why: `post` applies one of them.",
+  "anyOf": [
+    {
+      "$ref": "#/definitions/InputSet"
+    },
+    {
+      "$ref": "#/definitions/MasterSet"
+    }
+  ],
+  "definitions": {
+    "InputSet": {
+      "description": "A change to one input of an M457: `id`, `input` and the keys that change. Why: the M457 knobs, keys and picks send it.",
+      "type": "object",
+      "required": [
+        "id",
+        "input"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/MixerId"
+        },
+        "input": {
+          "description": "The input, 1 … 4.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "flow": {
+          "description": "The MXL flow of the input (\"\" for none). It cannot be an output of the rack.",
+          "type": "string"
+        },
+        "sens_db": {
+          "description": "SENSITIVITY, dB (−15 … +15).",
+          "type": "number",
+          "format": "double"
+        },
+        "level_db": {
+          "description": "MIXER LEVEL, dB (−60 = OFF … +10).",
+          "type": "number",
+          "format": "double"
+        },
+        "a": {
+          "description": "The assign to bus A.",
+          "type": "boolean"
+        },
+        "b": {
+          "description": "The assign to bus B.",
+          "type": "boolean"
+        }
+      }
+    },
+    "MixerId": {
+      "description": "The id of an M457. Why: the face names the pre-mixer it changes.",
+      "type": "string",
+      "enum": [
+        "M457",
+        "M457.2"
+      ]
+    },
+    "MasterSet": {
+      "description": "A change to one channel of the M457A: `ch` and the keys that change. Why: the M457A keys, knob and pick send it.",
+      "type": "object",
+      "required": [
+        "ch",
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/MasterId"
+        },
+        "ch": {
+          "$ref": "#/definitions/Bus"
+        },
+        "source": {
+          "description": "MIX or EXTERNAL.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Source"
+            }
+          ]
+        },
+        "ext": {
+          "description": "The EXTERNAL flow (\"\" for none). It cannot be an output of the rack.",
+          "type": "string"
+        },
+        "level_db": {
+          "description": "MASTER LEVEL, dB (−60 = OFF … +10).",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "MasterId": {
+      "description": "The id of the M457A. Why: one value, so that the face's type tells a master change from an input change.",
+      "type": "string",
+      "enum": [
+        "M457A"
+      ]
+    },
+    "Bus": {
+      "description": "A channel of the M457A. Why: the master has two, A and B.",
+      "type": "string",
+      "enum": [
+        "a",
+        "b"
+      ]
+    },
+    "Source": {
+      "description": "What a channel of the M457A plays. Why: its SW10 picks the buses of the pre-mixers or an EXTERNAL line.",
+      "oneOf": [
+        {
+          "description": "The summing buses of the pre-mixers.",
+          "type": "string",
+          "enum": [
+            "mix"
+          ]
+        },
+        {
+          "description": "The EXTERNAL flow.",
+          "type": "string",
+          "enum": [
+            "ext"
+          ]
+        }
+      ]
+    }
+  }
+}

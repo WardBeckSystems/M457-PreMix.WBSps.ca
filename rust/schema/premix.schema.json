@@ -1,0 +1,238 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PreMix",
+  "description": "The GET /api/premix reply: both M457s, the M457A and the ranges of the knobs.\n\nWhy: the MIX face draws from it, and each POST answers with it.",
+  "type": "object",
+  "required": [
+    "level_range",
+    "master",
+    "mixers",
+    "sens_range"
+  ],
+  "properties": {
+    "mixers": {
+      "description": "The pre-mixers by id (M457, M457.2).",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Mixer"
+      }
+    },
+    "master": {
+      "$ref": "#/definitions/Master"
+    },
+    "sens_range": {
+      "description": "The range of SENSITIVITY, dB.",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "maxItems": 2,
+      "minItems": 2
+    },
+    "level_range": {
+      "description": "The range of MIXER LEVEL and MASTER LEVEL, dB. The bottom is off.",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "maxItems": 2,
+      "minItems": 2
+    }
+  },
+  "definitions": {
+    "Mixer": {
+      "description": "One M457 pre-mixer. Why: the M457 face draws from it.",
+      "type": "object",
+      "required": [
+        "a_dbfs",
+        "b_dbfs",
+        "channels",
+        "error",
+        "id",
+        "inputs",
+        "out_a",
+        "out_b"
+      ],
+      "properties": {
+        "id": {
+          "description": "M457 or M457.2.",
+          "type": "string"
+        },
+        "inputs": {
+          "description": "The four inputs.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PreIn"
+          }
+        },
+        "out_a": {
+          "description": "The flow of bus A.",
+          "type": "string"
+        },
+        "out_b": {
+          "description": "The flow of bus B.",
+          "type": "string"
+        },
+        "a_dbfs": {
+          "description": "The peak of each channel of bus A, dBFS.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "b_dbfs": {
+          "description": "The peak of each channel of bus B, dBFS.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "channels": {
+          "description": "The width of the buses: the widest input.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "error": {
+          "description": "The last error of the pre-mixer (\"\" for none).",
+          "type": "string"
+        }
+      }
+    },
+    "PreIn": {
+      "description": "One input of an M457. Why: the four input columns of the M457 face draw from it.",
+      "type": "object",
+      "required": [
+        "a",
+        "b",
+        "dbfs",
+        "flow",
+        "label",
+        "level_db",
+        "sens_db"
+      ],
+      "properties": {
+        "flow": {
+          "description": "The MXL flow of the input (\"\" for none).",
+          "type": "string"
+        },
+        "label": {
+          "description": "The name of the flow, as its sender gives it.",
+          "type": "string"
+        },
+        "sens_db": {
+          "description": "The SENSITIVITY trim, dB (−15 … +15).",
+          "type": "number",
+          "format": "double"
+        },
+        "level_db": {
+          "description": "MIXER LEVEL, dB (−60 = OFF … +10).",
+          "type": "number",
+          "format": "double"
+        },
+        "a": {
+          "description": "The assign to bus A.",
+          "type": "boolean"
+        },
+        "b": {
+          "description": "The assign to bus B.",
+          "type": "boolean"
+        },
+        "dbfs": {
+          "description": "The peak of each channel of the input, dBFS (−120 for silence).",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      }
+    },
+    "Master": {
+      "description": "The two channels of the M457A. Why: the face picks a channel by its letter.",
+      "type": "object",
+      "required": [
+        "a",
+        "b"
+      ],
+      "properties": {
+        "a": {
+          "$ref": "#/definitions/MasterCh"
+        },
+        "b": {
+          "$ref": "#/definitions/MasterCh"
+        }
+      }
+    },
+    "MasterCh": {
+      "description": "One channel (A or B) of the M457A master. Why: the M457A face draws from it.",
+      "type": "object",
+      "required": [
+        "dbfs",
+        "ext",
+        "ext_label",
+        "level_db",
+        "out_flow",
+        "out_label",
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/definitions/Source"
+        },
+        "ext": {
+          "description": "The EXTERNAL flow (\"\" for none).",
+          "type": "string"
+        },
+        "ext_label": {
+          "description": "The name of the EXTERNAL flow, as its sender gives it.",
+          "type": "string"
+        },
+        "level_db": {
+          "description": "MASTER LEVEL, dB (−60 = OFF … +10).",
+          "type": "number",
+          "format": "double"
+        },
+        "dbfs": {
+          "description": "The peak of each channel of the output, dBFS.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "out_flow": {
+          "description": "The flow of the output.",
+          "type": "string"
+        },
+        "out_label": {
+          "description": "The name of the output (M457A MASTER A, B).",
+          "type": "string"
+        }
+      }
+    },
+    "Source": {
+      "description": "What a channel of the M457A plays. Why: its SW10 picks the buses of the pre-mixers or an EXTERNAL line.",
+      "oneOf": [
+        {
+          "description": "The summing buses of the pre-mixers.",
+          "type": "string",
+          "enum": [
+            "mix"
+          ]
+        },
+        {
+          "description": "The EXTERNAL flow.",
+          "type": "string",
+          "enum": [
+            "ext"
+          ]
+        }
+      ]
+    }
+  }
+}

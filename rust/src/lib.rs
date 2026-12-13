@@ -24,13 +24,19 @@
 //! The Tap keeps the rack in premix.json next to the log.
 //!
 //! Files: this file holds the state of the rack and the flow ids. mix.rs has the gain laws. worker.rs is the audio
-//! thread. api.rs answers /api/premix. store.rs keeps premix.json. plugin.rs plugs it all into the Tap.
+//! thread. api.rs answers /api/premix. types.rs and body.rs are the typed reply and POST body (their JSON Schemas in
+//! schema/ give the XTM face its types, XTM.WBSps.ca#22). store.rs keeps premix.json. plugin.rs plugs it all into the
+//! Tap.
 
 mod api;
+#[cfg(test)]
+mod api_tests;
+pub mod body;
 mod mix;
 mod plugin;
 mod store;
 mod worker;
+pub mod types;
 pub use api::{devices, post, status};
 pub use mix::{add_into, level_gain, sens_gain, width};
 pub use plugin::plug;
@@ -123,11 +129,18 @@ struct Rack {
 /// Gives the rack, and makes it as the modules start on the first call.
 fn rack() -> &'static Mutex<Rack> {
     static S: OnceLock<Mutex<Rack>> = OnceLock::new();
-    S.get_or_init(|| {
+    S.get_or_init(|| Mutex::new(Rack::new()))
+}
+
+impl Rack {
+    /// Makes the rack as the modules start: no flows, every level at 0 dB, every input on bus A.
+    ///
+    /// Why: `rack()` makes the one rack from it, and the tests make their own.
+    fn new() -> Rack {
         let mixer = || Mixer { inputs: std::array::from_fn(|_| Input::new()), peak: Default::default(), channels: 1, error: String::new() };
         let chan = || Chan { ext_source: false, ext: String::new(), ext_label: String::new(), level_db: 0.0, peak: Vec::new(), g: 0.0 };
-        Mutex::new(Rack { mixers: [mixer(), mixer()], master: [chan(), chan()], outs: Default::default() })
-    })
+        Rack { mixers: [mixer(), mixer()], master: [chan(), chan()], outs: Default::default() }
+    }
 }
 
 /// Increases on each change of a receiver. Why: the worker then opens the receivers again.
