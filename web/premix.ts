@@ -14,9 +14,10 @@
  */
 
 import { ShownTimer } from '../../src/modules/visible-loop';
+import { tapBase } from '../../src/core/tap-base';
 
 /** The address of the TAP. */
-const DAEMON = 'http://localhost:8467';
+const DAEMON = tapBase();
 
 /** One input of an M457, as GET /api/premix gives it. */
 export interface PreIn { flow: string; label: string; sens_db: number; level_db: number; a: boolean; b: boolean; dbfs: number[] }
