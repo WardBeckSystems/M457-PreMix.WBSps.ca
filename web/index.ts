@@ -1,10 +1,15 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The PRE-MIX rack in MIX (user, 2026-12-06: "in the mixer tab I would like a rack of M457 Pre-Mixer Module", "4 plus
- * a summing point so that's 4 modules wide", "each needs a red input selector source"): two M457 4×2 pre-mixers
- * (four modules wide each) and the M457A master, their summing point (two wide): ten modules, one rack.
+ * The PRE-MIX rack in MIX: two M457 4×2 pre-mixers (four modules wide each) and the M457A master, their summing
+ * point (two modules wide). Ten modules, one rack.
  *
- * M457.ts and M457A.ts the faces, premix.ts the TAP client (PreMix.WBSps.ca/rust → /api/premix). Without the TAP: dim.
+ * M457.ts and M457A.ts are the faces. premix.ts is the client of the TAP (PreMix.WBSps.ca/rust → /api/premix).
+ * Without the TAP, the modules are dim.
+ *
+ * Why: the user asked for it (user, 2026-12-06: "in the mixer tab I would like a rack of M457 Pre-Mixer Module", "4
+ * plus a summing point so that's 4 modules wide", "each needs a red input selector source").
+ *
+ * Used by: src/app.ts (PreMixView).
  */
 
 import { patchRack } from '../../src/modules/rack-patch';
@@ -18,7 +23,7 @@ import { m457Html, sensKnob, levelKnob, tapes } from './M457';
 import { editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { m457aHtml, masterKnob } from './M457A';
 
-/** The knob a panel key turns, and what it sends. */
+/** Gives the knob of a panel key, its value now, and the function that sends a new value. Why: drag and wheel work the same on each knob. */
 function knobOf(id: string, key: string): { k: PanelKnob; now: number; send: (v: number) => void } | null {
   const m = /^([sl])(\d)$/.exec(key), mm = /^lv_([ab])$/.exec(key);
   if (m && id !== 'M457A') {
@@ -34,16 +39,18 @@ function knobOf(id: string, key: string): { k: PanelKnob; now: number; send: (v:
   return null;
 }
 
+/** The PRE-MIX view: draws the rack, handles the knobs, keys, picks, names and tapes, and paints the lamps and VUs. Why: src/app.ts builds each view through one class with `build()`. */
 export class PreMixView {
   private dragging = false;
   private stamp = -1;
   constructor(private el: HTMLElement) {}
 
+  /** Draws the rack and adds the listeners and the frame loop. */
   build(): this {
     installKnobDefs();
     premix.onChange(() => this.render());
     premix.watch(this.el);
-    racks.onChange(drawWhenShown(this.el, () => this.render())); // the flows the selectors offer
+    racks.onChange(drawWhenShown(this.el, () => this.render())); // The flows that the selectors offer.
     racks.watch(this.el);
     this.render();
     this.el.addEventListener('change', (e) => {
@@ -82,16 +89,18 @@ export class PreMixView {
     return this;
   }
 
+  /** Draws the rack again, but not while a tape or a knob is in use. */
   private render(): void {
     if (tapeBusy(this.el)) return;
     if (this.dragging) return;
-    // only the modules that changed are drawn again (src/modules/rack-patch.ts)
+    // Only the modules that changed are drawn again (src/modules/rack-patch.ts).
     patchRack(this.el, `<div class="wbs-bay ir-bay pm-bay">${MIXERS.map(m457Html).join('')}${m457aHtml()}</div>`);
     this.el.querySelectorAll<HTMLElement>('[data-pm-bus-name]').forEach((e) => setDotName(e, busName(e.dataset.pmBusName as 'a' | 'b'), 8, 'yellow'));
-    fitVus(this.el); // the M466M / M467 VU's size on this two-wide module
+    fitVus(this.el); // The size of the M466M / M467 VU on this module.
     this.stamp = -1;
   }
 
+  /** Turns a knob to place `t` (0 … 1), sends it, and turns the knob at once. */
   private turn(knob: HTMLElement, t: number): void {
     const k = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
     if (!k) return;
@@ -102,6 +111,7 @@ export class PreMixView {
     knob.title = `${k.k.label} ${k.k.fmt!(v)}`;
   }
 
+  /** Turns a knob by a vertical drag. */
   private drag(e: PointerEvent): void {
     const knob = (e.target as HTMLElement).closest<HTMLElement>('.ir-knob[data-ir-mod]');
     if (!knob || !premix.online) return;
@@ -118,6 +128,7 @@ export class PreMixView {
     knob.addEventListener('pointercancel', up, { once: true });
   }
 
+  /** Turns a knob by the wheel. */
   private wheel(e: WheelEvent): void {
     const knob = (e.target as HTMLElement).closest<HTMLElement>('.ir-knob[data-ir-mod]');
     if (!knob || !premix.online) return;
@@ -127,7 +138,7 @@ export class PreMixView {
     this.turn(knob, toT(k.k, k.now) + (e.deltaY < 0 ? 0.02 : -0.02));
   }
 
-  /** Each frame the rack shows: the signal lamps when the TAP spoke, the VUs every frame while they move. */
+  /** Paints the signal lamps after a new answer of the TAP, and the VUs at each frame while they move. Why: the frame loop calls it while the rack shows. */
   private paint(): void {
     const fresh = premix.stamp !== this.stamp;
     this.stamp = premix.stamp;
@@ -142,7 +153,7 @@ export class PreMixView {
     for (const ch of ['a', 'b'] as const) {
       const needle = this.el.querySelector(`[data-pm="M457A"] [data-ir-vu="vu_${ch}"] .ir-vu-needle`);
       const d = premix.s.master[ch].dbfs;
-      // 0 VU at the console's −20 dBFS
+      // 0 VU is −20 dBFS of the console.
       if (needle) moveVane(needle, premix.online && d.length ? Math.max(...d) + 20 : -30);
     }
   }

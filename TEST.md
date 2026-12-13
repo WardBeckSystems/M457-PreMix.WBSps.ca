@@ -2,33 +2,42 @@
 
 Two M457 4×2 pre-mixers and the M457A master.
 
-## Automated
+## Automated test
 
-From the XTM ([XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.ca), where this repo is a submodule):
+Run this command in the XTM ([XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.ca), where this repo is a
+submodule):
 
 ```sh
 node tools/module-test.mjs PreMix.WBSps.ca
 ```
 
-It runs what [test/module-test.json](test/module-test.json) lists:
+The command uses [test/module-test.json](test/module-test.json). It checks these items:
 
-- links: every link in this repo's Markdown and HTML resolves, files tracked by git, `#anchors` on their headings
-- rust: `cargo test` of `wbs-premix` in the Audio Tap's checkout
-- browser: the XTM built and opened headless, MIXERS → PRE-MIX pressed: at least 3 modules; M457, M457A shown; no part spilling out of a module, no script error
-- api (when the Tap answers on :8467, GET only): `/api/premix` answers 200 JSON with the listed keys
+| Check | What it checks |
+|---|---|
+| Links | Each link in the Markdown and HTML of this repo goes to a file that git tracks, and each `#anchor` goes to a heading. |
+| `cargo test -p wbs-premix` (in the checkout of the Audio Tap) | The gain laws and the targets. The width of a bus and the add onto it. The flow ids. The devices list (two M457s and the M457A). Each registry parameter reads a value, and each set body parses. |
+| The XTM, headless, on MIXERS → PRE-MIX | Min. 3 modules. M457 and M457A show. No part is outside its module. No script error. |
+| `GET /api/premix` (only when the Tap answers on :8467) | Status 200, JSON with the keys `mixers`, `master`, `sens_range` and `level_range` |
 
-Exit 0: every part passed or was skipped. A failure says why under the summary table; the screenshot is in the scratch folder.
+Exit 0: each check passed or was skipped. On a failure, the reason is below the summary table. The screenshot is in
+the scratch folder.
 
-## By hand
+## Test by hand
 
 Start the Audio Tap (`http://localhost:8467`) and open the XTM.
 
-1. Open MIXERS → PRE-MIX. Pick a source on an M457 INPUT: the signal lamp lights while it has level.
-2. Turn SENSITIVITY (−15 … +15 dB) and MIXER LEVEL (OFF … +10 dB): the bus bars follow.
-3. Press A, then B: the input goes onto that summing bus.
-4. On the M457A press MIX or EXT per channel and turn MASTER LEVEL: the `wbs-premix-…` flow follows.
+1. Open MIXERS → PRE-MIX. Pick a source on an M457 INPUT. Make sure that the signal lamp comes on while it has level.
+2. Turn SENSITIVITY (−15 … +15 dB) and MIXER LEVEL (OFF … +10 dB). Make sure that the bus level follows.
+3. Push A, then B. Make sure that the input goes onto that summing bus.
+4. On the M457A, push MIX or EXT for each channel and turn MASTER LEVEL. Make sure that the `wbs-premix-master-…` flow
+   and the VU follow.
+5. Click the yellow name of a channel and type a name. Make sure that the A or B keys of the M457s show it.
+
+Last test by hand: not recorded.
 
 ## Links
 
-[.github/workflows/links.yml](.github/workflows/links.yml) checks every Markdown link on each push, pull request and weekly
-(two at a time; a 429 counts as fine). Outside links from here: add `--external` to the command above.
+[.github/workflows/links.yml](.github/workflows/links.yml) checks each Markdown link on each push, each pull request
+and each week (two at a time; a 429 counts as a pass). To check outside links too, add `--external` to the command
+above.

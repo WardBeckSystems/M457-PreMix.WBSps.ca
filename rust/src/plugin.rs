@@ -1,21 +1,29 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The PRE-MIXERS rack plugs in /api/premix.
+//! Plugs the PRE-MIXERS rack into the Tap: /api/premix, the devices, the signal path of each output, and the
+//! parameters for the registry.
+//!
+//! Why a separate file: the plugin contract of the Tap (`wbs_plugin`) is one job. Used by: lib.rs (`plug`).
 
 use wbs_plugin::reply::loads_obj;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
+/// The PRE-MIXERS plugin. Why: the Tap host routes /api/premix to it.
 struct PremixPlugin;
 
+/// The routes and devices of the rack. Why: the Tap host calls these for each request.
 impl Plugin for PremixPlugin {
     wbs_plugin::endpoints!();
+    /// The plugin name: "premix".
     fn name(&self) -> &'static str {
         "premix"
     }
 
+    /// The M457s and the M457A. Why: GET /api/plugins lists them.
     fn devices(&self) -> Vec<wbs_plugin::Device> {
         crate::devices()
     }
 
+    /// Answers GET /api/premix.
     fn get(&self, path: &str, _query: &str) -> Option<RouteResult> {
         match path {
             "/api/premix" => Some(Ok(json_reply(&crate::status()))),
@@ -23,6 +31,7 @@ impl Plugin for PremixPlugin {
         }
     }
 
+    /// Answers POST /api/premix.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
             "/api/premix" => Some(loads_obj(body).and_then(|d| crate::post(&d)).map(|v| json_reply(&v))),
@@ -31,19 +40,23 @@ impl Plugin for PremixPlugin {
     }
 }
 
-/// Plug the pre-mixers into the host.
+/// Plugs the pre-mixers into the host, and starts them 3 s later.
+///
+/// Why: the Tap calls each plugin at the start. The rack must wait until the MXL engine is up.
 pub fn plug() {
     wbs_plugin::register(&PremixPlugin);
     wbs_plugin::path::provide(hop);
     wbs_plugin::params::declare(params());
-    // the rack receives and transmits once the MXL engine is up
+    // The rack receives and transmits when the MXL engine is up.
     std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_secs(3));
         crate::start();
     });
 }
 
-/// The signal path of the rack's flows (wbs_plugin::path): which inputs each bus sums and at what settings.
+/// Gives the signal path of an output of the rack (wbs_plugin::path): the inputs that each bus adds, and their settings.
+///
+/// Why: the path view of the XTM explains where each flow comes from.
 fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
     use wbs_plugin::path::Hop;
     if !flow.starts_with("wbs-premix-") {
@@ -89,8 +102,10 @@ fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
     None
 }
 
-/// The PRE-MIX rack's parameters, for the registry (wbs_plugin::params: IS-07, IS-12, the API card, LOGIC): each M457's
-/// four inputs (premix/<m457|m457-2>/<n>/…) and the M457A master's two channels (premix/master/<a|b>/…).
+/// Gives the parameters of the PRE-MIX rack for the registry (wbs_plugin::params): the four inputs of each M457
+/// (premix/<m457|m457-2>/<n>/…) and the two channels of the M457A master (premix/master/<a|b>/…).
+///
+/// Why: IS-07, IS-12, the API card and LOGIC read and set the rack through these parameters.
 pub fn params() -> Vec<wbs_plugin::params::Param> {
     use wbs_plugin::params::Param;
     const M: &str = "premix";
