@@ -14,6 +14,7 @@
 
 import { patchRack } from '../../src/modules/rack-patch';
 import { installKnobDefs, toT, fromT, moveVane, fitVus, type PanelKnob } from '../../src/modules/insert-rack';
+import { knobDragT, wheelT } from '../../src/modules/knob-drag';
 import { racks } from '../../src/audio/engine/racks';
 import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
 import { premix, MIXERS, busName, setBusName, BUS_NAMES, type Bus, type MixerId } from './premix';
@@ -111,31 +112,25 @@ export class PreMixView {
     knob.title = `${k.k.label} ${k.k.fmt!(v)}`;
   }
 
-  /** Turns a knob by a vertical drag. */
+  /** Turns a knob by the drag law (src/modules/knob-drag.ts). */
   private drag(e: PointerEvent): void {
     const knob = (e.target as HTMLElement).closest<HTMLElement>('.ir-knob[data-ir-mod]');
     if (!knob || !premix.online) return;
     const k = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
     if (!k) return;
-    e.preventDefault();
-    knob.setPointerCapture(e.pointerId);
     this.dragging = true;
-    const y0 = e.clientY, start = toT(k.k, k.now);
-    const move = (m: PointerEvent) => this.turn(knob, start + (y0 - m.clientY) / 160);
-    const up = () => { knob.removeEventListener('pointermove', move); this.dragging = false; this.render(); };
-    knob.addEventListener('pointermove', move);
-    knob.addEventListener('pointerup', up, { once: true });
-    knob.addEventListener('pointercancel', up, { once: true });
+    knobDragT(e, knob, k.k, toT(k.k, k.now), (t) => this.turn(knob, t), () => { this.dragging = false; this.render(); });
   }
 
-  /** Turns a knob by the wheel. */
+  /** Turns a knob by the wheel: 1 % a notch, or a step. */
   private wheel(e: WheelEvent): void {
     const knob = (e.target as HTMLElement).closest<HTMLElement>('.ir-knob[data-ir-mod]');
     if (!knob || !premix.online) return;
     const k = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
     if (!k) return;
     e.preventDefault();
-    this.turn(knob, toT(k.k, k.now) + (e.deltaY < 0 ? 0.02 : -0.02));
+    const d = wheelT(e, k.k);
+    if (d) this.turn(knob, toT(k.k, k.now) + d);
   }
 
   /** Paints the signal lamps after a new answer of the TAP, and the VUs at each frame while they move. Why: the frame loop calls it while the rack shows. */
