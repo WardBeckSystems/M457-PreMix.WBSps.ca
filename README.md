@@ -1,7 +1,7 @@
-# PreMix.WBSps.ca: the PRE-MIXERS rack
+# PreMix.WBSps.ca: the PRE-MIXERS bucket
 
-The PRE-MIXERS rack of the Ward-Beck XTM: two M457 Pre-Mixer modules and the M457A Pre-Mixer Master, after the
-Ward-Beck modules (1975|8). Ten modules, one rack.
+The PRE-MIXERS bucket of the Ward-Beck XTM: two M457 Pre-Mixer modules and the M457A Pre-Mixer Master, after the
+Ward-Beck modules (1975|8). Ten modules, one bucket.
 
 - The XTM shows it under **MIXERS → PRE-MIX**.
 - The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) does the mixing (crate
@@ -11,7 +11,7 @@ Ward-Beck modules (1975|8). Ten modules, one rack.
 
 An M457 is a 4 × 2 pre-mixer: four inputs, each with its SENSITIVITY, its MIXER LEVEL and two assign keys onto the A
 and B summing buses. Each input is one module wide. The M457A has two channels (two modules). Each channel takes the
-mix or an EXTERNAL input to its MASTER LEVEL. The rack has six N-channel output flows, `wbs-premix-…`. A bus is as
+mix or an EXTERNAL input to its MASTER LEVEL. The bucket has six N-channel output flows, `wbs-premix-…`. A bus is as
 wide as the widest input on it. The gains move on a 10 ms ramp.
 
 ## Controls
@@ -20,7 +20,7 @@ M457 (one module for each input):
 
 | Control | What it does |
 |---|---|
-| INPUT n selector | A red selector: the flow that the input receives (any MXL flow, but not an output of the rack). |
+| INPUT n selector | A red selector: the flow that the input receives (any MXL flow, but not an output of the bucket). |
 | Masking tape | A name for the input (this browser keeps it). Click it to write, colour or draw on it. |
 | SENSITIVITY | The trim of the input, −15 … +15 dB. |
 | MIXER LEVEL | OFF … +10 dB. |
@@ -37,7 +37,7 @@ M457A (one module for each channel):
 | UNITY INPUT selector | A red selector: the flow of the EXTERNAL input. |
 | MASTER LEVEL | OFF … +10 dB. |
 
-Without the Tap, the modules are dim. The rack polls and draws only while it shows.
+Without the Tap, the modules are dim. The bucket polls and draws only while it shows.
 
 ## API
 
