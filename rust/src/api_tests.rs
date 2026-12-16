@@ -132,7 +132,7 @@ fn parse_is_loose_and_whole() {
     assert_eq!(p(json!({"id": "M457", "input": 5})), Err("input must be 1 … 4".into()));
     assert_eq!(p(json!({"id": "M457A", "ch": "c"})), Err("ch must be a or b".into()));
     assert_eq!(p(json!({"id": "M457A", "ch": "a", "source": "aux"})), Err("source must be mix or ext".into()));
-    assert_eq!(p(json!({"id": "M457A", "ch": "a", "ext": "wbs-premix-master-a"})), Err("M457A cannot take the rack's own output wbs-premix-master-a".into()));
+    assert_eq!(p(json!({"id": "M457A", "ch": "a", "ext": "wbs-premix-master-a"})), Err("M457A cannot take the bucket's own output wbs-premix-master-a".into()));
     assert_eq!(p(json!({"id": "M457.2", "input": 1, "level_db": "loud"})), Err("level_db must be a number (-60 … 10)".into()));
     // A body with a bad key is not applied in part: parse fails before apply.
     let mut r = Rack::new();

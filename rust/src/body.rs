@@ -108,7 +108,7 @@ fn flow(d: &Map<String, Value>, k: &str, id: &str) -> Result<Option<String>, Str
     let Some(v) = d.get(k) else { return Ok(None) };
     let v = v.as_str().ok_or(format!("{k} must be a flow id or \"\""))?.trim().to_string();
     if own_flows().contains(&v) {
-        return Err(format!("{id} cannot take the rack's own output {v}"));
+        return Err(format!("{id} cannot take the bucket's own output {v}"));
     }
     Ok(Some(v))
 }
