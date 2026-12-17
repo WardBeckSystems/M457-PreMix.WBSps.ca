@@ -7,7 +7,7 @@
       "view": "premix",
       "archive": "M457",
       "from": null,
-      "core": { "repo": "WardBeckSystems/PreMix.WBSps.ca", "path": "rust/src", "crate": "wbs-premix" },
+      "core": { "repo": "WardBeckSystems/M457-PreMix.WBSps.ca", "path": "rust/src", "crate": "wbs-premix" },
       "engine": { "plugin": "premix", "device": "M457.*" },
       "io": { "in": "audio", "out": "audio" },
       "guide": [
@@ -25,7 +25,7 @@
       "view": "premix",
       "archive": "M457A",
       "from": null,
-      "core": { "repo": "WardBeckSystems/PreMix.WBSps.ca", "path": "rust/src", "crate": "wbs-premix" },
+      "core": { "repo": "WardBeckSystems/M457-PreMix.WBSps.ca", "path": "rust/src", "crate": "wbs-premix" },
       "engine": { "plugin": "premix", "device": "M457A" },
       "io": { "in": "audio", "out": "audio" },
       "guide": [

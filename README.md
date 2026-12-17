@@ -1,10 +1,10 @@
-# PreMix.WBSps.ca: the PRE-MIXERS bucket
+# M457-PreMix.WBSps.ca: the PRE-MIXERS bucket
 
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
-| **M457 Pre-Mixer Module** | FOUR INPUTS ONTO BUSES A AND B | [#premix](https://xtm.wbsps.ca/#premix) | [M457](https://github.com/WardBeckSystems/MODULES.ROUTING.M457-Pre-Mixer-Module) | [wbs-premix](https://github.com/WardBeckSystems/PreMix.WBSps.ca/tree/main/rust/src) |
-| **M457A Pre-Mixer Master Module** | THE MASTER LEVEL OF BUSES A AND B | [#premix](https://xtm.wbsps.ca/#premix) | [M457A](https://github.com/WardBeckSystems/MODULES.ROUTING.M457A-Pre-Mixer-Master-Module) | [wbs-premix](https://github.com/WardBeckSystems/PreMix.WBSps.ca/tree/main/rust/src) |
+| **M457 Pre-Mixer Module** | FOUR INPUTS ONTO BUSES A AND B | [#premix](https://xtm.wbsps.ca/#premix) | [M457](https://github.com/WardBeckSystems/MODULES.ROUTING.M457-Pre-Mixer-Module) | [wbs-premix](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tree/main/rust/src) |
+| **M457A Pre-Mixer Master Module** | THE MASTER LEVEL OF BUSES A AND B | [#premix](https://xtm.wbsps.ca/#premix) | [M457A](https://github.com/WardBeckSystems/MODULES.ROUTING.M457A-Pre-Mixer-Master-Module) | [wbs-premix](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
 The PRE-MIXERS bucket of the Ward-Beck XTM: two M457 Pre-Mixer modules and the M457A Pre-Mixer Master, after the
@@ -207,7 +207,7 @@ All of them, with their values now: `GET /api/params`.
 <!-- made:hooks -->
 ### DSP and engine
 
-Crate [`wbs-premix`](https://github.com/WardBeckSystems/PreMix.WBSps.ca/tree/main/rust/src)
+Crate [`wbs-premix`](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tree/main/rust/src)
 
 <details>
 <summary>27 public items</summary>
