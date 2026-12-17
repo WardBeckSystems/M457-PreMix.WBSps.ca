@@ -14,6 +14,13 @@ and B summing buses. Each input is one module wide. The M457A has two channels (
 mix or an EXTERNAL input to its MASTER LEVEL. The bucket has six N-channel output flows, `wbs-premix-…`. A bus is as
 wide as the widest input on it. The gains move on a 10 ms ramp.
 
+## How to use
+
+Use it to mix a few sources into one or two outputs, without the big console. Put each source on an INPUT, set the
+levels, and push the key above A or B. The M457A then sets the level of the whole of A and the whole of B.
+
+A new input is already on bus A, with both knobs at 0 dB. So a source that you pick comes out of A at once.
+
 ## Controls
 
 M457 (one module for each input):
@@ -53,6 +60,12 @@ The output flows are `wbs-premix-m457-a`, `-m457-b`, `-m457-2-a`, `-m457-2-b`, `
 The Tap keeps the rack in `premix.json` next to its log. The registry parameters (IS-07, IS-12, the API card, LOGIC)
 are `premix/<m457|m457-2>/<n>/sens`, `level`, `a`, `b`, `input`, and `premix/master/<a|b>/source`, `ext`, `level`.
 
+## Reuse it
+
+The gain laws and the sum are plain functions with no audio card and no network (`rust/src/mix.rs`): `sens_gain`,
+`level_gain`, `width` and `add_into`. Use them for your own mixer of any width. `plug()` is for the Audio Tap: it adds
+the whole bucket with its API.
+
 ## Files
 
 | File | Job |
@@ -69,6 +82,8 @@ are `premix/<m457|m457-2>/<n>/sens`, `level`, `a`, `b`, `input`, and `premix/mas
 | `rust/src/store.rs` | `premix.json`: save and restore |
 | `rust/src/plugin.rs` | Plugs the rack into the Tap: routes, devices, signal path, parameters |
 | `rust/build.rs` | Writes the endpoint catalogue of the plugin |
+| `rust/examples/use_it.rs` | The shortest use of the crate |
+| `module.json` | The cards of the two modules: their names, their guides and where their code is |
 | `test/module-test.json` | The view, the models, the crate and the API keys that `tools/module-test.mjs` checks |
 
 The panel parts come from the XTM's `src/modules/insert-rack.ts`. The masking tape comes from

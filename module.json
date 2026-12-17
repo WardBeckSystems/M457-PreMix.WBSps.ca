@@ -1,0 +1,40 @@
+{
+  "modules": [
+    {
+      "model": "M457",
+      "name": "Pre-Mixer Module",
+      "does": "FOUR INPUTS ONTO BUSES A AND B",
+      "view": "premix",
+      "archive": "M457",
+      "from": null,
+      "core": { "repo": "WardBeckSystems/PreMix.WBSps.ca", "path": "rust/src", "crate": "wbs-premix" },
+      "engine": { "plugin": "premix", "device": "M457.*" },
+      "io": { "in": "audio", "out": "audio" },
+      "guide": [
+        "PICK the source at INPUT 1.",
+        "TURN SENSITIVITY to line up the level.",
+        "TURN MIXER LEVEL to set the mix.",
+        "PUSH the key above A or B.",
+        "WATCH the green lamp light with the sound."
+      ]
+    },
+    {
+      "model": "M457A",
+      "name": "Pre-Mixer Master Module",
+      "does": "THE MASTER LEVEL OF BUSES A AND B",
+      "view": "premix",
+      "archive": "M457A",
+      "from": null,
+      "core": { "repo": "WardBeckSystems/PreMix.WBSps.ca", "path": "rust/src", "crate": "wbs-premix" },
+      "engine": { "plugin": "premix", "device": "M457A" },
+      "io": { "in": "audio", "out": "audio" },
+      "guide": [
+        "PUSH the key above MIX.",
+        "TURN MASTER LEVEL to set the output.",
+        "PUSH EXT to hear one source instead.",
+        "PICK that source at UNITY INPUT.",
+        "WATCH the VU. 0 VU is −20 dBFS."
+      ]
+    }
+  ]
+}
