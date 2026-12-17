@@ -1,5 +1,12 @@
 # PreMix.WBSps.ca: the PRE-MIXERS bucket
 
+<!-- made:top -->
+| Module | What it does | Live module | Archive document | Core code |
+|---|---|---|---|---|
+| **M457 Pre-Mixer Module** | FOUR INPUTS ONTO BUSES A AND B | [#premix](https://xtm.wbsps.ca/#premix) | [M457](https://github.com/WardBeckSystems/MODULES.ROUTING.M457-Pre-Mixer-Module) | [wbs-premix](https://github.com/WardBeckSystems/PreMix.WBSps.ca/tree/main/rust/src) |
+| **M457A Pre-Mixer Master Module** | THE MASTER LEVEL OF BUSES A AND B | [#premix](https://xtm.wbsps.ca/#premix) | [M457A](https://github.com/WardBeckSystems/MODULES.ROUTING.M457A-Pre-Mixer-Master-Module) | [wbs-premix](https://github.com/WardBeckSystems/PreMix.WBSps.ca/tree/main/rust/src) |
+<!-- /made:top -->
+
 The PRE-MIXERS bucket of the Ward-Beck XTM: two M457 Pre-Mixer modules and the M457A Pre-Mixer Master, after the
 Ward-Beck modules (1975|8). Ten modules, one bucket.
 
@@ -14,7 +21,48 @@ and B summing buses. Each input is one module wide. The M457A has two channels (
 mix or an EXTERNAL input to its MASTER LEVEL. The bucket has six N-channel output flows, `wbs-premix-…`. A bus is as
 wide as the widest input on it. The gains move on a 10 ms ramp.
 
+## Front
+
+<!-- made:front -->
+<img src="docs/front.png" alt="The front of the M457 Pre-Mixer Module" height="420">
+<img src="docs/front-m457a.png" alt="The front of the M457A Pre-Mixer Master Module" height="420">
+<!-- /made:front -->
+
+## In its bucket
+
+<!-- made:bucket -->
+<img src="docs/bucket.png" alt="The whole bucket: PREMIX in the XTM" width="100%">
+<!-- /made:bucket -->
+
+## Its board
+
+<!-- made:board -->
+Hold the model number M457 for 0.6 s: the board opens.
+
+<img src="docs/pcb.png" alt="The board: IN, GUIDE, CIRCUIT, SETTINGS, OUT" width="100%">
+<!-- /made:board -->
+
 ## How to use
+
+<!-- made:use -->
+Open the XTM at [#premix](https://xtm.wbsps.ca/#premix). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
+
+**M457 Pre-Mixer Module**
+
+1. PICK the source at INPUT 1.
+2. TURN SENSITIVITY to line up the level.
+3. TURN MIXER LEVEL to set the mix.
+4. PUSH the key above A or B.
+5. WATCH the green lamp light with the sound.
+
+**M457A Pre-Mixer Master Module**
+
+1. PUSH the key above MIX.
+2. TURN MASTER LEVEL to set the output.
+3. PUSH EXT to hear one source instead.
+4. PICK that source at UNITY INPUT.
+5. WATCH the needle. 0 is −20 dBFS.
+<!-- /made:use -->
 
 Use it to mix a few sources into one or two outputs, without the big console. Put each source on an INPUT, set the
 levels, and push the key above A or B. The M457A then sets the level of the whole of A and the whole of B.
@@ -46,7 +94,76 @@ M457A (one module for each channel):
 
 Without the Tap, the modules are dim. The bucket polls and draws only while it shows.
 
+## Ins and outs
+
+<!-- made:io -->
+| Module |  | Flow | Channels | Rate |
+|---|---|---|---|---|
+| M457 | in | the MXL flow that you pick | 1, 6 | – |
+| M457 | out | `wbs-premix-m457-a`, `wbs-premix-m457-b`, `wbs-premix-m457-<n>-a`, `wbs-premix-m457-<n>-b` | 1, 6 | – |
+| M457A | in | `wbs-premix-m457-a`, `wbs-premix-m457-<n>-a`, `wbs-premix-m457-b`, `wbs-premix-m457-<n>-b` | – | – |
+| M457A | out | `wbs-premix-master-a`, `wbs-premix-master-b` | – | – |
+
+Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `premix/m457/1/sens` is `GetPremixM4571Sens` and `SetPremixM4571Sens`.
+<!-- /made:io -->
+
 ## API
+
+<!-- made:api -->
+The Tap answers on `http://localhost:8467`. The answers below are from a Tap with no settings, cut where "…" stands. Send a body with `curl -s localhost:8467/<route> -d '<body>'`.
+
+**`GET /api/premix`**
+
+```json
+{
+  "mixers": {
+    "M457": {
+      "id": "M457",
+      "inputs": ["… 4 items"],
+      "out_a": "wbs-premix-m457-a",
+      "out_b": "wbs-premix-m457-b",
+      "a_dbfs": [-120],
+      "…": "3 more keys"
+    },
+    "M457.2": {
+      "id": "M457.2",
+      "inputs": ["… 4 items"],
+      "out_a": "wbs-premix-m457-2-a",
+      "out_b": "wbs-premix-m457-2-b",
+      "a_dbfs": [-120],
+      "…": "3 more keys"
+    }
+  },
+  "master": {
+    "a": {
+      "source": "mix",
+      "ext": "",
+      "ext_label": "",
+      "level_db": 0,
+      "dbfs": [-120],
+      "…": "2 more keys"
+    },
+    "b": {
+      "source": "mix",
+      "ext": "",
+      "ext_label": "",
+      "level_db": 0,
+      "dbfs": [-120],
+      "…": "2 more keys"
+    }
+  },
+  "sens_range": [-15, 15],
+  "level_range": [-60, 10]
+}
+```
+
+**`POST /api/premix`**. The answer is the new state, as `GET` gives it.
+
+```jsonc
+{"id":"M457","input":1,"flow":"wbs-flow-ref-tone"}
+{"id":"M457","input":1,"level_db":-6}
+```
+<!-- /made:api -->
 
 ```
 GET  /api/premix   {mixers: {M457, M457.2}: {id, inputs: [{flow, label, sens_db, level_db, a, b, dbfs}] ×4,
@@ -60,11 +177,167 @@ The output flows are `wbs-premix-m457-a`, `-m457-b`, `-m457-2-a`, `-m457-2-b`, `
 The Tap keeps the rack in `premix.json` next to its log. The registry parameters (IS-07, IS-12, the API card, LOGIC)
 are `premix/<m457|m457-2>/<n>/sens`, `level`, `a`, `b`, `input`, and `premix/master/<a|b>/source`, `ext`, `level`.
 
+## Parameters
+
+<!-- made:params -->
+| Path | Label | Kind | Range | Unit | Step |  |
+|---|---|---|---|---|---|---|
+| `premix/m457/<n>/sens`, n = 1 … 4 | M457 INPUT 1 · SENSITIVITY | number | −15 … 15 | dB | 0.1 | get, set |
+| `premix/m457/<n>/level`, n = 1 … 4 | M457 INPUT 1 · LEVEL | number | −60 … 10 | dB | 0.1 | get, set |
+| `premix/m457/<n>/a`, n = 1 … 4 | M457 INPUT 1 · A | bool | true, false | – | – | get, set |
+| `premix/m457/<n>/b`, n = 1 … 4 | M457 INPUT 1 · B | bool | true, false | – | – | get, set |
+| `premix/m457/<n>/input`, n = 1 … 4 | M457 INPUT 1 · SOURCE | text | – | – | – | get, set |
+| `premix/m457-2/<n>/sens`, n = 1 … 4 | M457.2 INPUT 1 · SENSITIVITY | number | −15 … 15 | dB | 0.1 | get, set |
+| `premix/m457-2/<n>/level`, n = 1 … 4 | M457.2 INPUT 1 · LEVEL | number | −60 … 10 | dB | 0.1 | get, set |
+| `premix/m457-2/<n>/a`, n = 1 … 4 | M457.2 INPUT 1 · A | bool | true, false | – | – | get, set |
+| `premix/m457-2/<n>/b`, n = 1 … 4 | M457.2 INPUT 1 · B | bool | true, false | – | – | get, set |
+| `premix/m457-2/<n>/input`, n = 1 … 4 | M457.2 INPUT 1 · SOURCE | text | – | – | – | get, set |
+| `premix/master/a/source` | M457A MASTER A · SOURCE | enum | mix, ext | – | – | get, set |
+| `premix/master/a/ext` | M457A MASTER A · EXT | text | – | – | – | get, set |
+| `premix/master/a/level` | M457A MASTER A · LEVEL | number | −60 … 10 | dB | 0.1 | get, set |
+| `premix/master/b/source` | M457A MASTER B · SOURCE | enum | mix, ext | – | – | get, set |
+| `premix/master/b/ext` | M457A MASTER B · EXT | text | – | – | – | get, set |
+| `premix/master/b/level` | M457A MASTER B · LEVEL | number | −60 … 10 | dB | 0.1 | get, set |
+
+All of them, with their values now: `GET /api/params`.
+<!-- /made:params -->
+
+## Hooks and handles
+
+<!-- made:hooks -->
+### DSP and engine
+
+Crate [`wbs-premix`](https://github.com/WardBeckSystems/PreMix.WBSps.ca/tree/main/rust/src)
+
+<details>
+<summary>27 public items</summary>
+
+| Public item | What it does |
+|---|---|
+| `fn status() -> Value` | Gives the state for GET /api/premix: both M457s, the master, and the ranges. |
+| `fn devices() -> Vec<wbs_plugin::Device>` | Gives the devices of the bucket (GET /api/plugins): the two M457 pre-mixers and the M457A master. |
+| `fn post(d: &Map<String, Value>) -> Result<Value, String>` | Does one POST /api/premix: an input of an M457, or a channel of the M457A. |
+| `enum MixerId` (`body`) | The id of an M457. |
+| `enum MasterId` (`body`) | The id of the M457A. |
+| `enum Bus` (`body`) | A channel of the M457A. |
+| `struct InputSet` (`body`) | A change to one input of an M457: `id`, `input` and the keys that change. |
+| `struct MasterSet` (`body`) | A change to one channel of the M457A: `ch` and the keys that change. |
+| `enum PreMixPost` (`body`) | The POST /api/premix body: one input of an M457, or one channel of the M457A. |
+| `fn parse(d: &Map<String, Value>) -> Result<PreMixPost, String>` (`body`) | Reads a POST /api/premix body, whole, before anything changes. |
+| `fn level_gain(db: f64) -> f64` | Gives the gain of a LEVEL in dB. |
+| `fn sens_gain(db: f64) -> f64` | Gives the gain of a SENSITIVITY in dB, held in SENS_RANGE. |
+| `fn width(chans: impl Iterator<Item = usize>) -> usize` | Gives the width of a bus: the widest input on it, min. one channel, max. MAX_CHANNELS. |
+| `fn add_into(dst: &mut [Vec<f64>], src: &[Vec<f64>], g: &[f64])` | Adds `src` × `g` (one gain for each sample) into `dst`. |
+| `fn plug()` | Plugs the pre-mixers into the host, and starts them 3 s later. |
+| `struct PreIn` (`types`) | One input of an M457. |
+| `struct Mixer` (`types`) | One M457 pre-mixer. |
+| `enum Source` (`types`) | What a channel of the M457A plays. |
+| `struct MasterCh` (`types`) | One channel (A or B) of the M457A master. |
+| `struct Master` (`types`) | The two channels of the M457A. |
+| `struct PreMix` (`types`) | The GET /api/premix reply: both M457s, the M457A and the ranges of the knobs. |
+| `const MIXERS: [&str; 2] = ["M457", "M457.2"]` | The ids of the two pre-mixers in the bucket. |
+| `const SENS_RANGE: [f64; 2] = [-15.0, 15.0]` | The range of SENSITIVITY, dB. |
+| `const LEVEL_RANGE: [f64; 2] = [-60.0, 10.0]` | The range of MIXER LEVEL and MASTER LEVEL, dB. |
+| `fn out_id(mixer: &str, bus: &str) -> String` | Gives the flow id of bus `bus` ("a" or "b") of a pre-mixer (M457.2, a → `wbs-premix-m457-2-a`). |
+| `fn master_id(bus: &str) -> String` | Gives the flow id of a master channel (`wbs-premix-master-a`, `-b`). |
+| `fn start()` | Brings back the bucket as it was saved, and starts the worker: the receivers open and the six transmitters come on. |
+
+</details>
+
+### Face
+
+| Export | File | What it is |
+|---|---|---|
+| `const STRIP` | [web/M457.ts](web/M457.ts) | The width of one module, mm. |
+| `const tapes` | [web/M457.ts](web/M457.ts) | The masking tapes below the sources of the inputs. |
+| `const esc` | [web/M457.ts](web/M457.ts) | Escapes text for HTML. |
+| `const sensKnob` | [web/M457.ts](web/M457.ts) | Makes the SENSITIVITY knob of input `n`. |
+| `const levelKnob` | [web/M457.ts](web/M457.ts) | Makes the MIXER LEVEL knob of input `n`. |
+| `const m457Panel` | [web/M457.ts](web/M457.ts) | Makes the panel of input `n`. |
+| `pick(attrs, cur, label, name, empty)` | [web/M457.ts](web/M457.ts) | Draws a red input selector: any MXL flow but the outputs of the bucket. |
+| `m457Html(id)` | [web/M457.ts](web/M457.ts) | Draws the four modules of M457 `id`. |
+| `const masterKnob` | [web/M457A.ts](web/M457A.ts) | Makes the MASTER LEVEL knob of channel `ch`. |
+| `const m457aPanel` | [web/M457A.ts](web/M457A.ts) | Makes the panel of channel `ch`. |
+| `m457aHtml()` | [web/M457A.ts](web/M457A.ts) | Draws the two modules of the M457A. |
+| `class PreMixView` | [web/index.ts](web/index.ts) | The PRE-MIX view: draws the bucket, handles the knobs, keys, picks, names and tapes, and paints the lamps and VUs. |
+| `const MIXERS` | [web/premix.ts](web/premix.ts) | The ids of the two pre-mixers. |
+| `const OWN` | [web/premix.ts](web/premix.ts) | The outputs of the bucket. |
+| `const premix` | [web/premix.ts](web/premix.ts) | The one client of the PRE-MIX bucket. |
+| `const BUS_NAMES` | [web/premix.ts](web/premix.ts) | The names of the buses, read from this browser at the start. |
+| `const busName` | [web/premix.ts](web/premix.ts) | Gives the name of a bus in upper case, or "A" / "B". |
+| `const setBusName` | [web/premix.ts](web/premix.ts) | Keeps the name of a bus in this browser. |
+
+`data-*` handles (the code looks for them): `data-ir-key`, `data-ir-lamp`, `data-ir-mod`, `data-ir-val`, `data-ir-vu`, `data-mtape`, `data-pm`, `data-pm-bus`, `data-pm-bus-name`, `data-pm-ext`, `data-pm-input`, `data-pm-mixer`.
+
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-dm-cols`, `data-dm-rows`, `data-rack-units`.
+<!-- /made:hooks -->
+
+## Build with it
+
+<!-- made:build -->
+The crate `wbs-premix` is a member of the workspace of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap), where this repo is `modules/PreMix.WBSps.ca`. It builds there, not alone. Another crate of the workspace uses it with:
+
+```toml
+[dependencies]
+wbs-premix = { path = "../../PreMix.WBSps.ca/rust" }
+```
+
+The example [rust/examples/use_it.rs](rust/examples/use_it.rs):
+
+```rust
+//! Mixes a mono and a stereo input onto one bus, with the gain laws of the M457.
+use wbs_premix::{add_into, level_gain, sens_gain, width};
+
+fn main() {
+    let inputs = [vec![vec![0.5; 4]], vec![vec![0.25; 4]; 2]];
+    // SENSITIVITY +6 dB, MIXER LEVEL -6 dB: unity. The bus is as wide as its widest input.
+    let gain = sens_gain(6.0) * level_gain(-6.0);
+    let mut bus = vec![vec![0.0; 4]; width(inputs.iter().map(|i| i.len()))];
+    for input in &inputs {
+        add_into(&mut bus, input, &[gain; 4]); // one gain for each sample
+    }
+    println!("{} channels: {:?}", bus.len(), bus);
+}
+```
+
+Build and test:
+
+```sh
+git clone --recurse-submodules https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap && cd Ward-Beck-Audio-Tap
+cargo test -p wbs-premix
+cargo run -p wbs-premix --example use_it
+
+# the face, in the XTM
+git clone --recurse-submodules https://github.com/WardBeckSystems/XTM.WBSps.ca && cd XTM.WBSps.ca
+npm install && npx vite
+```
+<!-- /made:build -->
+
 ## Reuse it
+
+<!-- made:reuse -->
+- **As a Tap plugin**: `wbs-premix` plugs into the Audio Tap. Put it in the dependencies of `host/`; the host finds its `plug()`. Leave it out, and the Tap runs without it.
+- **As a face**: the XTM mounts this repo as `PreMix.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
+
+  ```ts
+  mountLazy(premixStageEl, () => import('../PreMix.WBSps.ca/web'), (m, el) => new m.PreMixView(el).build());
+  ```
+- **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
+<!-- /made:reuse -->
 
 The gain laws and the sum are plain functions with no audio card and no network (`rust/src/mix.rs`): `sens_gain`,
 `level_gain`, `width` and `add_into`. Use them for your own mixer of any width. `plug()` is for the Audio Tap: it adds
 the whole bucket with its API.
+
+## Test
+
+<!-- made:test -->
+The tests and the procedure by hand: [TEST.md](TEST.md). From the XTM's folder:
+
+```sh
+node tools/module-test.mjs PreMix.WBSps.ca
+```
+<!-- /made:test -->
 
 ## Files
 
@@ -91,8 +364,6 @@ The panel parts come from the XTM's `src/modules/insert-rack.ts`. The masking ta
 
 The repo has two clones: the XTM mounts it as `PreMix.WBSps.ca/` (for `web/`), and the Audio Tap mounts it as
 `modules/PreMix.WBSps.ca/` and builds `rust/` in its workspace (the `plugin/` contract of the Tap).
-
-Test procedure and link check: [TEST.md](TEST.md).
 
 ## Licence
 
