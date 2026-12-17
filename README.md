@@ -59,8 +59,8 @@ Open the XTM at [#premix](https://xtm.wbsps.ca/#premix). The [Ward-Beck Audio Ta
 
 1. PUSH the key above MIX.
 2. TURN MASTER LEVEL to set the output.
-3. PUSH EXT to hear one source instead.
-4. PICK that source at UNITY INPUT.
+3. PICK a source at UNITY INPUT.
+4. PUSH EXT to hear that source instead.
 5. WATCH the needle. 0 is −20 dBFS.
 <!-- /made:use -->
 

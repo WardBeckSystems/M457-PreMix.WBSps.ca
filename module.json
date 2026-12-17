@@ -31,8 +31,8 @@
       "guide": [
         "PUSH the key above MIX.",
         "TURN MASTER LEVEL to set the output.",
-        "PUSH EXT to hear one source instead.",
-        "PICK that source at UNITY INPUT.",
+        "PICK a source at UNITY INPUT.",
+        "PUSH EXT to hear that source instead.",
         "WATCH the needle. 0 is −20 dBFS."
       ]
     }
