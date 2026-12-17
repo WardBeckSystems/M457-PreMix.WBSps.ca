@@ -33,7 +33,7 @@
         "TURN MASTER LEVEL to set the output.",
         "PUSH EXT to hear one source instead.",
         "PICK that source at UNITY INPUT.",
-        "WATCH the VU. 0 VU is −20 dBFS."
+        "WATCH the needle. 0 is −20 dBFS."
       ]
     }
   ]
