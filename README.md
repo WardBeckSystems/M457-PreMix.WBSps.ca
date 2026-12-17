@@ -52,7 +52,7 @@ Open the XTM at [#premix](https://xtm.wbsps.ca/#premix). The [Ward-Beck Audio Ta
 1. PICK the source at INPUT 1.
 2. TURN SENSITIVITY to line up the level.
 3. TURN MIXER LEVEL to set the mix.
-4. PUSH the key above A or B.
+4. PUSH the key above A until it lights.
 5. WATCH the green lamp light with the sound.
 
 **M457A Pre-Mixer Master Module**
