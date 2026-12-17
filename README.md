@@ -104,7 +104,7 @@ Without the Tap, the modules are dim. The bucket polls and draws only while it s
 | M457A | in | `wbs-premix-m457-a`, `wbs-premix-m457-<n>-a`, `wbs-premix-m457-b`, `wbs-premix-m457-<n>-b` | – | – |
 | M457A | out | `wbs-premix-master-a`, `wbs-premix-master-b` | – | – |
 
-Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `premix/m457/1/sens` is `GetPremixM4571Sens` and `SetPremixM4571Sens`.
+Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `premix/m457/1/sens` is `GetPremixM4571Sens` and `SetPremixM4571Sens`; by OSC, the address `/premix/m457/1/sens`.
 <!-- /made:io -->
 
 ## API
