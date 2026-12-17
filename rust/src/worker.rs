@@ -11,6 +11,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wbs_mxl::{engine, MxlFlow};
+use wbs_rackio::lead::Lead;
 use wbs_rackio::{lock, peaks, Reader, MAX_BLOCK, MAX_CHANNELS, RING_S};
 
 /// The rate of the rack, Hz. Why: an input at another rate is reported as an error.
@@ -41,6 +42,12 @@ impl In {
             a = MAX_BLOCK;
         }
         a
+    }
+    /// Lets all but the newest `n` samples go. Why: what waited in a receiver while it was not the clock is old audio.
+    fn keep(&mut self, n: usize) {
+        if let Some((h, len)) = self.r.as_ref().and_then(|r| r.head().map(|h| (h, r.len().max(1)))) {
+            self.cursor = (h + len - n.min(len)) % len;
+        }
     }
     /// Reads `n` samples of each channel as f64, and moves the cursor on.
     fn take(&mut self, n: usize) -> Vec<Vec<f64>> {
@@ -95,16 +102,31 @@ fn ensure_out(slot: usize, ch: usize) -> Arc<MxlFlow> {
     f
 }
 
+/// Gives the samples to mix now (0: wait): a receiver that gives samples in real time is the clock, else the wall clock
+/// (wbs_rackio lead.rs).
+///
+/// Why: the first open receiver was the clock. When it was fed by the pre-mixer's own output, the mixer waited for itself
+/// for good (Ward-Beck-Audio-Tap#52).
+fn frames(ins: &mut [In], lead: &mut Lead, now: Instant) -> usize {
+    let avail: Vec<Option<usize>> = ins.iter_mut().map(|i| if i.r.is_some() { Some(i.avail()) } else { None }).collect();
+    let was = lead.at();
+    let n = lead.frames(&avail, MAX_BLOCK, now);
+    if let Some(i) = lead.at().filter(|_| lead.at() != was) {
+        ins[i].keep(n);
+    }
+    n
+}
+
 /// The loop of the rack: opens the receivers again after each change (and each second while one is missing), mixes
 /// each M457 onto its buses, the buses or EXTERNAL onto the master, and writes the six transmitters.
 ///
-/// Why: one thread for the whole rack keeps the buses and the master on the same samples. The first open receiver is
-/// the clock; with none, the wall clock gives silence.
+/// Why: one thread for the whole rack keeps the buses and the master on the same samples. A receiver that runs
+/// in real time is the clock; with none, the wall clock is the clock (`frames`).
 pub(crate) fn worker() {
     let mut rev = u64::MAX;
     let mut ins: Vec<In> = Vec::new();
     let mut tries = Instant::now() - Duration::from_secs(10);
-    let mut quiet = Instant::now();
+    let mut lead = Lead::new(RATE, Instant::now());
     let step = 1.0 - (-1.0 / (RAMP_S * RATE as f64)).exp();
     loop {
         let now_rev = REV.load(Ordering::Acquire);
@@ -154,20 +176,7 @@ pub(crate) fn worker() {
                 r.mixers[1].error = if r.mixers[1].error.is_empty() { e } else { format!("{}; {e}", r.mixers[1].error) };
             }
         }
-        // The clock: the first open input, else the wall clock (silence).
-        let n = match ins.iter().position(|i| i.r.is_some()) {
-            Some(lead) => {
-                quiet = Instant::now();
-                ins[lead].avail()
-            }
-            None => {
-                let n = (RATE as f64 * quiet.elapsed().as_secs_f64()) as usize;
-                if n > 0 {
-                    quiet = Instant::now();
-                }
-                n.min(MAX_BLOCK)
-            }
-        };
+        let n = frames(&mut ins, &mut lead, Instant::now());
         if n == 0 {
             if lock(rack()).outs.iter().all(Option::is_none) {
                 for s in 0..6 {
@@ -255,6 +264,59 @@ pub(crate) fn worker() {
         for (f, b) in outs.iter().zip(&buses) {
             wbs_mxl::write_planar(f, b);
         }
-        std::thread::sleep(Duration::from_millis(2));
+        // On the wall clock (no receiver runs) a pass each 5 ms is enough.
+        std::thread::sleep(Duration::from_millis(if lead.at().is_some() { 2 } else { 5 }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The first input is fed by the output of the pre-mixer itself: the output runs on, in real time, with and
+    /// without another input (Ward-Beck-Audio-Tap#52).
+    #[test]
+    fn an_input_fed_by_its_own_output_does_not_stop_the_mixer() {
+        let dir = std::env::temp_dir().join(format!("wbs-premix-loop-{}", std::process::id()));
+        let flow = |id: &str| {
+            let f = Arc::new(MxlFlow::new(&dir.to_string_lossy(), "dom", id, id, 48000, 1, 480_000, 256, "rack"));
+            f.set_clock_locked(false);
+            f.birth();
+            f
+        };
+        let (out, src) = (flow("out"), flow("src"));
+        let mut ins: Vec<In> = [&out, &src].iter().map(|f| In { src: f.flow_id.clone(), r: Some(Reader::Own((*f).clone())), cursor: 0 }).collect();
+        let t0 = Instant::now();
+        let mut lead = Lead::new(48000, t0);
+        let mut all = 0;
+        // 5 s in steps of 5 ms; the other input comes after the first second.
+        for k in 1..=1000u64 {
+            if k > 200 {
+                wbs_mxl::write_planar(&src, &[vec![0.5; 240]]);
+            }
+            let n = frames(&mut ins, &mut lead, t0 + Duration::from_millis(5 * k));
+            for i in ins.iter_mut() {
+                let a = i.avail().min(n);
+                i.cursor = (i.cursor + a) % 480_000;
+            }
+            if n > 0 {
+                wbs_mxl::write_planar(&out, &[vec![0.0; n]]);
+            }
+            all += n;
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(all.abs_diff(5 * 48000) < 12_000, "{all} frames in 5 s");
+    }
+
+    /// With no receiver, no part of a sample is lost at a pass. Why: the six outputs slipped behind the media clock, so
+    /// that they had a gap again and again (Ward-Beck-Audio-Tap#52).
+    #[test]
+    fn without_an_input_no_part_of_a_sample_is_lost() {
+        let t0 = Instant::now();
+        let mut lead = Lead::new(RATE, t0);
+        let pass = Duration::from_micros(5063);
+        let all: usize = (1..=10_000).map(|k| frames(&mut [], &mut lead, t0 + pass * k)).sum();
+        let want = (pass.as_secs_f64() * 10_000.0 * RATE as f64) as usize;
+        assert!(all.abs_diff(want) <= 1, "{all} of {want}");
     }
 }
