@@ -40,12 +40,19 @@ impl Plugin for PremixPlugin {
     }
 }
 
+/// The application, as it declares itself (wbs_plugin::shape). Why: the pre-mixers make these flows.
+static APP: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "PREMIX", model: "M457", domain: wbs_plugin::shape::Domain::Mixers, flows: &["wbs-premix-"] };
+/// The application, as it declares itself (wbs_plugin::shape). Why: the master modules make the bucket's outputs (the longer prefix wins).
+static MASTER: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "PREMIX MASTER", model: "M457A", domain: wbs_plugin::shape::Domain::Mixers, flows: &["wbs-premix-master-"] };
+
 /// Plugs the pre-mixers into the host, and starts them 3 s later.
 ///
 /// Why: the Tap calls each plugin at the start. The rack must wait until the MXL engine is up.
 pub fn plug() {
     wbs_plugin::register(&PremixPlugin);
     wbs_plugin::path::provide(hop);
+    wbs_plugin::shape::declare(&APP);
+    wbs_plugin::shape::declare(&MASTER);
     wbs_plugin::params::declare(params());
     // The rack receives and transmits when the MXL engine is up.
     wbs_plugin::spawn_named("premix-start", || {
@@ -191,5 +198,15 @@ mod tests {
         set(&mut r, serde_json::json!({"id": "M457A", "ch": "a", "source": "mix"}));
         let (has, w) = on(&r, &m, "line-1");
         assert!(!has && w.contains("MIX"), "EXTERNAL taken out: {w}");
+    }
+
+    #[test]
+    fn the_app_declares_itself() {
+        wbs_plugin::shape::declare(&super::APP);
+        wbs_plugin::shape::declare(&super::MASTER);
+        let a = wbs_plugin::shape::app_of("wbs-premix-m457-2-a").unwrap();
+        assert_eq!((a.name, a.domain.name()), ("PREMIX", "MIXERS"), "wbs-premix-m457-2-a");
+        let a = wbs_plugin::shape::app_of("wbs-premix-master-b").unwrap();
+        assert_eq!((a.name, a.domain.name()), ("PREMIX MASTER", "MIXERS"), "wbs-premix-master-b");
     }
 }
