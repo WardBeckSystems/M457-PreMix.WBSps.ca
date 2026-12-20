@@ -58,11 +58,16 @@ pub fn plug() {
 ///
 /// Why: the path view of the XTM explains where each flow comes from.
 fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
-    use wbs_plugin::path::Hop;
     if !flow.starts_with("wbs-premix-") {
         return None;
     }
-    let st = crate::status();
+    hop_in(&crate::status(), flow)
+}
+
+/// Gives the hop of `flow` from the state `st` (the GET /api/premix answer). Why: `hop` reads the live rack, the
+/// tests a rack of their own.
+fn hop_in(st: &serde_json::Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
+    use wbs_plugin::path::Hop;
     let db = |v: &serde_json::Value| format!("{:+.1} dB", v.as_f64().unwrap_or(0.0));
     for (id, m) in st["mixers"].as_object()? {
         for bus in ["a", "b"] {
@@ -151,5 +156,40 @@ mod tests {
             };
             p.body(&probe).unwrap_or_else(|e| panic!("{e}"));
         }
+    }
+
+    /// The path of a bus and of the master follows what is added to the mix and taken from it (the SDP contract,
+    /// host/tests/sdp_paths.rs: a=x-wbs-path must change with the mix).
+    #[test]
+    fn the_path_follows_what_is_added_and_taken() {
+        use wbs_plugin::path::Input;
+        let mut r = crate::Rack::new();
+        let set = |r: &mut crate::Rack, body: serde_json::Value| crate::api::apply(r, crate::body::parse(body.as_object().unwrap()).unwrap());
+        let on = |r: &crate::Rack, flow: &str, src: &str| {
+            let st = serde_json::to_value(crate::api::reply(r)).unwrap();
+            let h = super::hop_in(&st, flow).unwrap();
+            (h.inputs.contains(&Input::Flow(src.into())), format!("{h:?}"))
+        };
+        let bus_b = crate::out_id("M457", "b");
+        set(&mut r, serde_json::json!({"id": "M457", "input": 2, "flow": "in-2"}));
+        let (has, w) = on(&r, &bus_b, "in-2");
+        assert!(!has && w.contains("no input assigned"), "INPUT 2 on bus A only, not yet on B: {w}");
+        // added to bus B
+        set(&mut r, serde_json::json!({"id": "M457", "input": 2, "b": true}));
+        let (has, w) = on(&r, &bus_b, "in-2");
+        assert!(has && w.contains("INPUT 2"), "added to bus B: {w}");
+        // taken from bus B
+        set(&mut r, serde_json::json!({"id": "M457", "input": 2, "b": false}));
+        let (has, w) = on(&r, &bus_b, "in-2");
+        assert!(!has && !w.contains("INPUT 2"), "taken from bus B: {w}");
+        // the master: MIX of the buses, then an EXTERNAL line, then MIX again
+        let m = crate::master_id("a");
+        assert!(on(&r, &m, &crate::out_id("M457", "a")).0, "MASTER A mixes the M457 bus A");
+        set(&mut r, serde_json::json!({"id": "M457A", "ch": "a", "source": "ext", "ext": "line-1"}));
+        let (has, w) = on(&r, &m, "line-1");
+        assert!(has && w.contains("EXTERNAL") && !on(&r, &m, &crate::out_id("M457", "a")).0, "EXTERNAL in: {w}");
+        set(&mut r, serde_json::json!({"id": "M457A", "ch": "a", "source": "mix"}));
+        let (has, w) = on(&r, &m, "line-1");
+        assert!(!has && w.contains("MIX"), "EXTERNAL taken out: {w}");
     }
 }
