@@ -4,7 +4,7 @@
 //! Why a separate file: the disk is one job. Used by: api.rs (`save` after each POST), lib.rs (`restore` at the
 //! start).
 
-use crate::{rack, Chan, LEVEL_RANGE, MIXERS, SENS_RANGE};
+use crate::{rack, MasterChannelState, LEVEL_RANGE, MIXERS, SENSITIVITY_RANGE};
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 use wbs_rackio::lock;
@@ -16,49 +16,61 @@ fn file() -> PathBuf {
 
 /// Writes the inputs and the master to premix.json. A failure goes to the log.
 ///
-/// Why: the rack must come back as it was after a restart of the Tap.
+/// Why: the rack must come back as it was after a restart of the Tap. The keys are the stored keys of premix.json.
 pub(crate) fn save() {
-    let v = {
-        let r = lock(rack());
+    let saved = {
+        let rack_state = lock(rack());
         let mixers: Map<String, Value> = MIXERS
             .iter()
-            .zip(&r.mixers)
-            .map(|(id, m)| (id.to_string(), json!({"inputs": m.inputs.iter().map(|i| json!({"flow": i.flow, "sens_db": i.sens_db, "level_db": i.level_db, "a": i.a, "b": i.b})).collect::<Vec<_>>()})))
+            .zip(&rack_state.mixers)
+            .map(|(id, mixer)| {
+                let inputs = mixer
+                    .inputs
+                    .iter()
+                    .map(|input| {
+                        json!({"flow": input.flow, "sens_db": input.sensitivity_decibels, "level_db": input.level_decibels,
+                            "a": input.assigned_to_first_bus, "b": input.assigned_to_second_bus})
+                    })
+                    .collect::<Vec<_>>();
+                (id.to_string(), json!({ "inputs": inputs }))
+            })
             .collect();
-        let chan = |c: &Chan| json!({"source": if c.ext_source { "ext" } else { "mix" }, "ext": c.ext, "level_db": c.level_db});
-        json!({"mixers": mixers, "master": {"a": chan(&r.master[0]), "b": chan(&r.master[1])}})
+        let master_channel = |channel: &MasterChannelState| {
+            json!({"source": if channel.plays_external { "ext" } else { "mix" }, "ext": channel.external_flow, "level_db": channel.level_decibels})
+        };
+        json!({"mixers": mixers, "master": {"a": master_channel(&rack_state.master[0]), "b": master_channel(&rack_state.master[1])}})
     };
-    let f = file();
-    if let Some(d) = f.parent() {
-        let _ = std::fs::create_dir_all(d);
+    let path = file();
+    if let Some(folder) = path.parent() {
+        let _ = std::fs::create_dir_all(folder);
     }
-    if let Err(e) = std::fs::write(&f, serde_json::to_string_pretty(&v).unwrap_or_default()) {
-        wbs_log::warn("premix", &format!("could not save {}: {e}", f.display()));
+    if let Err(write_error) = std::fs::write(&path, serde_json::to_string_pretty(&saved).unwrap_or_default()) {
+        wbs_log::warn("premix", &format!("could not save {}: {write_error}", path.display()));
     }
 }
 
 /// Reads premix.json into the rack, with each value held in its range. Why: `start` brings back the rack.
 pub(crate) fn restore() {
     let Ok(text) = std::fs::read_to_string(file()) else { return };
-    let Ok(v) = serde_json::from_str::<Value>(&text) else { return };
-    let mut r = lock(rack());
-    let f = |v: &Value, k: &str, d: f64| v.get(k).and_then(Value::as_f64).unwrap_or(d);
-    for (m, id) in MIXERS.iter().enumerate() {
-        let Some(ins) = v.pointer(&format!("/mixers/{id}/inputs")).and_then(Value::as_array) else { continue };
-        for (k, x) in ins.iter().take(4).enumerate() {
-            let i = &mut r.mixers[m].inputs[k];
-            i.flow = x.get("flow").and_then(Value::as_str).unwrap_or_default().to_string();
-            i.sens_db = f(x, "sens_db", 0.0).clamp(SENS_RANGE[0], SENS_RANGE[1]);
-            i.level_db = f(x, "level_db", 0.0).clamp(LEVEL_RANGE[0], LEVEL_RANGE[1]);
-            i.a = x.get("a").and_then(Value::as_bool).unwrap_or(true);
-            i.b = x.get("b").and_then(Value::as_bool).unwrap_or(false);
+    let Ok(saved) = serde_json::from_str::<Value>(&text) else { return };
+    let mut rack_state = lock(rack());
+    let number = |object: &Value, key: &str, default: f64| object.get(key).and_then(Value::as_f64).unwrap_or(default);
+    for (mixer_index, id) in MIXERS.iter().enumerate() {
+        let Some(saved_inputs) = saved.pointer(&format!("/mixers/{id}/inputs")).and_then(Value::as_array) else { continue };
+        for (input_index, saved_input) in saved_inputs.iter().take(4).enumerate() {
+            let input = &mut rack_state.mixers[mixer_index].inputs[input_index];
+            input.flow = saved_input.get("flow").and_then(Value::as_str).unwrap_or_default().to_string();
+            input.sensitivity_decibels = number(saved_input, "sens_db", 0.0).clamp(SENSITIVITY_RANGE[0], SENSITIVITY_RANGE[1]);
+            input.level_decibels = number(saved_input, "level_db", 0.0).clamp(LEVEL_RANGE[0], LEVEL_RANGE[1]);
+            input.assigned_to_first_bus = saved_input.get("a").and_then(Value::as_bool).unwrap_or(true);
+            input.assigned_to_second_bus = saved_input.get("b").and_then(Value::as_bool).unwrap_or(false);
         }
     }
-    for (b, k) in ["a", "b"].iter().enumerate() {
-        let Some(x) = v.pointer(&format!("/master/{k}")) else { continue };
-        let c = &mut r.master[b];
-        c.ext_source = x.get("source").and_then(Value::as_str) == Some("ext");
-        c.ext = x.get("ext").and_then(Value::as_str).unwrap_or_default().to_string();
-        c.level_db = f(x, "level_db", 0.0).clamp(LEVEL_RANGE[0], LEVEL_RANGE[1]);
+    for (channel_index, letter) in ["a", "b"].iter().enumerate() {
+        let Some(saved_channel) = saved.pointer(&format!("/master/{letter}")) else { continue };
+        let channel = &mut rack_state.master[channel_index];
+        channel.plays_external = saved_channel.get("source").and_then(Value::as_str) == Some("ext");
+        channel.external_flow = saved_channel.get("ext").and_then(Value::as_str).unwrap_or_default().to_string();
+        channel.level_decibels = number(saved_channel, "level_db", 0.0).clamp(LEVEL_RANGE[0], LEVEL_RANGE[1]);
     }
 }

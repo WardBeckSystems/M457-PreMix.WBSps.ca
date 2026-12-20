@@ -2,34 +2,34 @@
 //! The mixing math of the PRE-MIXERS rack: the gain laws of SENSITIVITY and LEVEL, the width of a bus, and the
 //! add of one input onto a bus.
 //!
-//! Why a separate file: the math is pure, with no audio I/O or state. The tests check it alone. Used by: lib.rs,
+//! Why a separate file: the math is pure, with no audio input / output or state. The tests check it alone. Used by: lib.rs,
 //! worker.rs.
 
-use crate::{LEVEL_RANGE, SENS_RANGE};
-use wbs_rackio::MAX_CHANNELS;
+use crate::{LEVEL_RANGE, SENSITIVITY_RANGE};
+use wbs_rackio::MAX_CHANNELS as MAXIMUM_CHANNELS;
 
-/// Gives the gain of a LEVEL in dB. The bottom of the range is off; the top is +10 dB. Why: MIXER LEVEL and MASTER
-/// LEVEL use this law.
-pub fn level_gain(db: f64) -> f64 {
-    if db <= LEVEL_RANGE[0] { 0.0 } else { 10f64.powf(db.min(LEVEL_RANGE[1]) / 20.0) }
+/// Gives the gain of a LEVEL in decibels. The bottom of the range is off; the top is +10 decibels. Why: MIXER LEVEL
+/// and MASTER LEVEL use this law.
+pub fn level_gain(level_decibels: f64) -> f64 {
+    if level_decibels <= LEVEL_RANGE[0] { 0.0 } else { 10f64.powf(level_decibels.min(LEVEL_RANGE[1]) / 20.0) }
 }
-/// Gives the gain of a SENSITIVITY in dB, held in SENS_RANGE. Why: the trim of each input.
-pub fn sens_gain(db: f64) -> f64 {
-    10f64.powf(db.clamp(SENS_RANGE[0], SENS_RANGE[1]) / 20.0)
-}
-
-/// Gives the width of a bus: the widest input on it, min. one channel, max. MAX_CHANNELS. Why: each routing point is
-/// N channels.
-pub fn width(chans: impl Iterator<Item = usize>) -> usize {
-    chans.max().unwrap_or(1).clamp(1, MAX_CHANNELS)
+/// Gives the gain of a SENSITIVITY in decibels, held in SENSITIVITY_RANGE. Why: the trim of each input.
+pub fn sensitivity_gain(sensitivity_decibels: f64) -> f64 {
+    10f64.powf(sensitivity_decibels.clamp(SENSITIVITY_RANGE[0], SENSITIVITY_RANGE[1]) / 20.0)
 }
 
-/// Adds `src` × `g` (one gain for each sample) into `dst`. A narrower source goes on the first channels; a wider
-/// source is cut to the bus. Why: each input and each bus goes onto a bus this way.
-pub fn add_into(dst: &mut [Vec<f64>], src: &[Vec<f64>], g: &[f64]) {
-    for (d, s) in dst.iter_mut().zip(src) {
-        for ((o, v), k) in d.iter_mut().zip(s).zip(g) {
-            *o += v * k;
+/// Gives the width of a bus: the widest input on it, at least one channel, at most MAXIMUM_CHANNELS. Why: each
+/// routing point is any number of channels.
+pub fn width(input_channel_counts: impl Iterator<Item = usize>) -> usize {
+    input_channel_counts.max().unwrap_or(1).clamp(1, MAXIMUM_CHANNELS)
+}
+
+/// Adds `source` × `gains` (one gain for each sample) into `destination`. A narrower source goes on the first
+/// channels; a wider source is cut to the bus. Why: each input and each bus goes onto a bus this way.
+pub fn add_into(destination: &mut [Vec<f64>], source: &[Vec<f64>], gains: &[f64]) {
+    for (destination_channel, source_channel) in destination.iter_mut().zip(source) {
+        for ((output_sample, input_sample), gain) in destination_channel.iter_mut().zip(source_channel).zip(gains) {
+            *output_sample += input_sample * gain;
         }
     }
 }
@@ -47,7 +47,7 @@ mod tests {
         add_into(&mut bus, &[vec![1.0; 3], vec![0.5; 3]], &[1.0, 1.0, 0.5]);
         assert_eq!(bus[0], vec![1.0, 1.0, 0.5]);
         assert_eq!(bus[1], vec![0.5, 0.5, 0.25]);
-        assert!(bus[2..].iter().all(|c| c.iter().all(|v| *v == 0.0)));
+        assert!(bus[2..].iter().all(|channel| channel.iter().all(|sample| *sample == 0.0)));
         // A wider input on a narrower bus is cut to the bus.
         let mut mono = vec![vec![0.0; 1]];
         add_into(&mut mono, &[vec![1.0], vec![1.0]], &[1.0]);

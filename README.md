@@ -221,23 +221,23 @@ Crate [`wbs-premix`](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tre
 | `enum MasterId` (`body`) | The id of the M457A. |
 | `enum Bus` (`body`) | A channel of the M457A. |
 | `struct InputSet` (`body`) | A change to one input of an M457: `id`, `input` and the keys that change. |
-| `struct MasterSet` (`body`) | A change to one channel of the M457A: `ch` and the keys that change. |
-| `enum PreMixPost` (`body`) | The POST /api/premix body: one input of an M457, or one channel of the M457A. |
-| `fn parse(d: &Map<String, Value>) -> Result<PreMixPost, String>` (`body`) | Reads a POST /api/premix body, whole, before anything changes. |
-| `fn level_gain(db: f64) -> f64` | Gives the gain of a LEVEL in dB. |
-| `fn sens_gain(db: f64) -> f64` | Gives the gain of a SENSITIVITY in dB, held in SENS_RANGE. |
-| `fn width(chans: impl Iterator<Item = usize>) -> usize` | Gives the width of a bus: the widest input on it, min. one channel, max. MAX_CHANNELS. |
-| `fn add_into(dst: &mut [Vec<f64>], src: &[Vec<f64>], g: &[f64])` | Adds `src` × `g` (one gain for each sample) into `dst`. |
-| `fn plug()` | Plugs the pre-mixers into the host, and starts them 3 s later. |
-| `struct PreIn` (`types`) | One input of an M457. |
+| `struct MasterSet` (`body`) | A change to one channel of the M457A: the channel and the keys that change. |
+| `enum PremixPost` (`body`) | The POST /api/premix body: one input of an M457, or one channel of the M457A. |
+| `fn parse(body: &Map<String, Value>) -> Result<PremixPost, String>` (`body`) | Reads a POST /api/premix body, whole, before anything changes. |
+| `fn level_gain(level_decibels: f64) -> f64` | Gives the gain of a LEVEL in decibels. |
+| `fn sensitivity_gain(sensitivity_decibels: f64) -> f64` | Gives the gain of a SENSITIVITY in decibels, held in SENSITIVITY_RANGE. |
+| `fn width(input_channel_counts: impl Iterator<Item = usize>) -> usize` | Gives the width of a bus: the widest input on it, at least one channel, at most MAXIMUM_CHANNELS. |
+| `fn add_into(destination: &mut [Vec<f64>], source: &[Vec<f64>], gains: &[f64])` | Adds `source` × `gains` (one gain for each sample) into `destination`. |
+| `fn plug()` | Plugs the pre-mixers into the host, and starts them 3 seconds later. |
+| `struct PremixInput` (`types`) | One input of an M457. |
 | `struct Mixer` (`types`) | One M457 pre-mixer. |
 | `enum Source` (`types`) | What a channel of the M457A plays. |
-| `struct MasterCh` (`types`) | One channel (A or B) of the M457A master. |
+| `struct MasterChannel` (`types`) | One channel (A or B) of the M457A master. |
 | `struct Master` (`types`) | The two channels of the M457A. |
-| `struct PreMix` (`types`) | The GET /api/premix reply: both M457s, the M457A and the ranges of the knobs. |
+| `struct Premix` (`types`) | The GET /api/premix reply: both M457s, the M457A and the ranges of the knobs. |
 | `const MIXERS: [&str; 2] = ["M457", "M457.2"]` | The ids of the two pre-mixers in the bucket. |
-| `const SENS_RANGE: [f64; 2] = [-15.0, 15.0]` | The range of SENSITIVITY, dB. |
-| `const LEVEL_RANGE: [f64; 2] = [-60.0, 10.0]` | The range of MIXER LEVEL and MASTER LEVEL, dB. |
+| `const SENSITIVITY_RANGE: [f64; 2] = [-15.0, 15.0]` | The range of SENSITIVITY, decibels. |
+| `const LEVEL_RANGE: [f64; 2] = [-60.0, 10.0]` | The range of MIXER LEVEL and MASTER LEVEL, decibels. |
 | `fn out_id(mixer: &str, bus: &str) -> String` | Gives the flow id of bus `bus` ("a" or "b") of a pre-mixer (M457.2, a → `wbs-premix-m457-2-a`). |
 | `fn master_id(bus: &str) -> String` | Gives the flow id of a master channel (`wbs-premix-master-a`, `-b`). |
 | `fn start()` | Brings back the bucket as it was saved, and starts the worker: the receivers open and the six transmitters come on. |
@@ -248,17 +248,17 @@ Crate [`wbs-premix`](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tre
 
 | Export | File | What it is |
 |---|---|---|
-| `const STRIP` | [web/M457.ts](web/M457.ts) | The width of one module, mm. |
+| `const STRIP` | [web/M457.ts](web/M457.ts) | The width of one module, millimetres. |
 | `const tapes` | [web/M457.ts](web/M457.ts) | The masking tapes below the sources of the inputs. |
-| `const esc` | [web/M457.ts](web/M457.ts) | Escapes text for HTML. |
-| `const sensKnob` | [web/M457.ts](web/M457.ts) | Makes the SENSITIVITY knob of input `n`. |
-| `const levelKnob` | [web/M457.ts](web/M457.ts) | Makes the MIXER LEVEL knob of input `n`. |
-| `const m457Panel` | [web/M457.ts](web/M457.ts) | Makes the panel of input `n`. |
-| `pick(attrs, cur, label, name, empty)` | [web/M457.ts](web/M457.ts) | Draws a red input selector: any MXL flow but the outputs of the bucket. |
-| `m457Html(id)` | [web/M457.ts](web/M457.ts) | Draws the four modules of M457 `id`. |
-| `const masterKnob` | [web/M457A.ts](web/M457A.ts) | Makes the MASTER LEVEL knob of channel `ch`. |
-| `const m457aPanel` | [web/M457A.ts](web/M457A.ts) | Makes the panel of channel `ch`. |
-| `m457aHtml()` | [web/M457A.ts](web/M457A.ts) | Draws the two modules of the M457A. |
+| `const escapeHtml` | [web/M457.ts](web/M457.ts) | Escapes text for HTML (HyperText Markup Language). |
+| `const sensitivityKnob` | [web/M457.ts](web/M457.ts) | Makes the SENSITIVITY knob of input `inputNumber`. |
+| `const levelKnob` | [web/M457.ts](web/M457.ts) | Makes the MIXER LEVEL knob of input `inputNumber`. |
+| `const inputPanel` | [web/M457.ts](web/M457.ts) | Makes the panel of input `inputNumber`. |
+| `pick(attributes, current, label, name, empty)` | [web/M457.ts](web/M457.ts) | Draws a red input selector: any MXL flow but the outputs of the bucket. |
+| `mixerModulesHtml(id)` | [web/M457.ts](web/M457.ts) | Draws the four modules of M457 `id`. |
+| `const masterKnob` | [web/M457A.ts](web/M457A.ts) | Makes the MASTER LEVEL knob of channel `channel`. |
+| `const masterPanel` | [web/M457A.ts](web/M457A.ts) | Makes the panel of channel `channel`. |
+| `masterModulesHtml()` | [web/M457A.ts](web/M457A.ts) | Draws the two modules of the M457A. |
 | `class PreMixView` | [web/index.ts](web/index.ts) | The PRE-MIX view: draws the bucket, handles the knobs, keys, picks, names and tapes, and paints the lamps and VUs. |
 | `const MIXERS` | [web/premix.ts](web/premix.ts) | The ids of the two pre-mixers. |
 | `const OWN` | [web/premix.ts](web/premix.ts) | The outputs of the bucket. |
@@ -286,13 +286,13 @@ The example [rust/examples/use_it.rs](rust/examples/use_it.rs):
 
 ```rust
 //! Mixes a mono and a stereo input onto one bus, with the gain laws of the M457.
-use wbs_premix::{add_into, level_gain, sens_gain, width};
+use wbs_premix::{add_into, level_gain, sensitivity_gain, width};
 
 fn main() {
     let inputs = [vec![vec![0.5; 4]], vec![vec![0.25; 4]; 2]];
-    // SENSITIVITY +6 dB, MIXER LEVEL -6 dB: unity. The bus is as wide as its widest input.
-    let gain = sens_gain(6.0) * level_gain(-6.0);
-    let mut bus = vec![vec![0.0; 4]; width(inputs.iter().map(|i| i.len()))];
+    // SENSITIVITY +6 decibels, MIXER LEVEL -6 decibels: unity. The bus is as wide as its widest input.
+    let gain = sensitivity_gain(6.0) * level_gain(-6.0);
+    let mut bus = vec![vec![0.0; 4]; width(inputs.iter().map(|input| input.len()))];
     for input in &inputs {
         add_into(&mut bus, input, &[gain; 4]); // one gain for each sample
     }

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "PreMix",
+  "title": "Premix",
   "description": "The GET /api/premix reply: both M457s, the M457A and the ranges of the knobs.\n\nWhy: the MIX face draws from it, and each POST answers with it.",
   "type": "object",
   "required": [
@@ -21,7 +21,7 @@
       "$ref": "#/definitions/Master"
     },
     "sens_range": {
-      "description": "The range of SENSITIVITY, dB.",
+      "description": "The range of SENSITIVITY, decibels.",
       "type": "array",
       "items": {
         "type": "number",
@@ -31,7 +31,7 @@
       "minItems": 2
     },
     "level_range": {
-      "description": "The range of MIXER LEVEL and MASTER LEVEL, dB. The bottom is off.",
+      "description": "The range of MIXER LEVEL and MASTER LEVEL, decibels. The bottom is off.",
       "type": "array",
       "items": {
         "type": "number",
@@ -64,7 +64,7 @@
           "description": "The four inputs.",
           "type": "array",
           "items": {
-            "$ref": "#/definitions/PreIn"
+            "$ref": "#/definitions/PremixInput"
           }
         },
         "out_a": {
@@ -103,7 +103,7 @@
         }
       }
     },
-    "PreIn": {
+    "PremixInput": {
       "description": "One input of an M457. Why: the four input columns of the M457 face draw from it.",
       "type": "object",
       "required": [
@@ -117,7 +117,7 @@
       ],
       "properties": {
         "flow": {
-          "description": "The MXL flow of the input (\"\" for none).",
+          "description": "The MXL (Media eXchange Layer) flow of the input (\"\" for none).",
           "type": "string"
         },
         "label": {
@@ -125,12 +125,12 @@
           "type": "string"
         },
         "sens_db": {
-          "description": "The SENSITIVITY trim, dB (−15 … +15).",
+          "description": "The SENSITIVITY trim, decibels (−15 … +15).",
           "type": "number",
           "format": "double"
         },
         "level_db": {
-          "description": "MIXER LEVEL, dB (−60 = OFF … +10).",
+          "description": "MIXER LEVEL, decibels (−60 = OFF … +10).",
           "type": "number",
           "format": "double"
         },
@@ -143,7 +143,7 @@
           "type": "boolean"
         },
         "dbfs": {
-          "description": "The peak of each channel of the input, dBFS (−120 for silence).",
+          "description": "The peak of each channel of the input, dBFS (decibels relative to Full Scale; −120 for silence).",
           "type": "array",
           "items": {
             "type": "number",
@@ -161,14 +161,14 @@
       ],
       "properties": {
         "a": {
-          "$ref": "#/definitions/MasterCh"
+          "$ref": "#/definitions/MasterChannel"
         },
         "b": {
-          "$ref": "#/definitions/MasterCh"
+          "$ref": "#/definitions/MasterChannel"
         }
       }
     },
-    "MasterCh": {
+    "MasterChannel": {
       "description": "One channel (A or B) of the M457A master. Why: the M457A face draws from it.",
       "type": "object",
       "required": [
@@ -193,7 +193,7 @@
           "type": "string"
         },
         "level_db": {
-          "description": "MASTER LEVEL, dB (−60 = OFF … +10).",
+          "description": "MASTER LEVEL, decibels (−60 = OFF … +10).",
           "type": "number",
           "format": "double"
         },

@@ -34,7 +34,7 @@ impl Plugin for PremixPlugin {
     /// Answers POST /api/premix.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
-            "/api/premix" => Some(loads_obj(body).and_then(|d| crate::post(&d)).map(|v| json_reply(&v))),
+            "/api/premix" => Some(loads_obj(body).and_then(|object| crate::post(&object)).map(|reply| json_reply(&reply))),
             _ => None,
         }
     }
@@ -45,9 +45,9 @@ static APP: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "PREMIX", mo
 /// The application, as it declares itself (wbs_plugin::shape). Why: the master modules make the bucket's outputs (the longer prefix wins).
 static MASTER: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "PREMIX MASTER", model: "M457A", domain: wbs_plugin::shape::Domain::Mixers, flows: &["wbs-premix-master-"] };
 
-/// Plugs the pre-mixers into the host, and starts them 3 s later.
+/// Plugs the pre-mixers into the host, and starts them 3 seconds later.
 ///
-/// Why: the Tap calls each plugin at the start. The rack must wait until the MXL engine is up.
+/// Why: the Tap calls each plugin at the start. The rack must wait until the MXL (Media eXchange Layer) engine is up.
 pub fn plug() {
     wbs_plugin::register(&PremixPlugin);
     wbs_plugin::path::provide(hop);
@@ -63,7 +63,7 @@ pub fn plug() {
 
 /// Gives the signal path of an output of the rack (wbs_plugin::path): the inputs that each bus adds, and their settings.
 ///
-/// Why: the path view of the XTM explains where each flow comes from.
+/// Why: the path view of the XTM (Ward-Beck XTM console) explains where each flow comes from.
 fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
     if !flow.starts_with("wbs-premix-") {
         return None;
@@ -71,142 +71,177 @@ fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
     hop_in(&crate::status(), flow)
 }
 
-/// Gives the hop of `flow` from the state `st` (the GET /api/premix answer). Why: `hop` reads the live rack, the
+/// Gives the hop of `flow` from the state `state` (the GET /api/premix answer). Why: `hop` reads the live rack, the
 /// tests a rack of their own.
-fn hop_in(st: &serde_json::Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
+fn hop_in(state: &serde_json::Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
     use wbs_plugin::path::Hop;
-    let db = |v: &serde_json::Value| format!("{:+.1} dB", v.as_f64().unwrap_or(0.0));
-    for (id, m) in st["mixers"].as_object()? {
+    let decibels = |value: &serde_json::Value| format!("{:+.1} dB", value.as_f64().unwrap_or(0.0));
+    for (id, mixer) in state["mixers"].as_object()? {
         for bus in ["a", "b"] {
             if crate::out_id(id, bus) != flow {
                 continue;
             }
-            let mut h = Hop::new();
-            let mut on = Vec::new();
-            for (k, i) in m["inputs"].as_array()?.iter().enumerate() {
-                let f = i["flow"].as_str().unwrap_or("");
-                if f.is_empty() || !i[bus].as_bool().unwrap_or(false) {
+            let mut hop = Hop::new();
+            let mut assigned = Vec::new();
+            for (input_index, input) in mixer["inputs"].as_array()?.iter().enumerate() {
+                let input_flow = input["flow"].as_str().unwrap_or("");
+                if input_flow.is_empty() || !input[bus].as_bool().unwrap_or(false) {
                     continue;
                 }
-                h = h.flow(f);
-                on.push(format!("INPUT {} SENSITIVITY {} MIXER LEVEL {}", k + 1, db(&i["sens_db"]), db(&i["level_db"])));
+                hop = hop.flow(input_flow);
+                assigned.push(format!(
+                    "INPUT {} SENSITIVITY {} MIXER LEVEL {}",
+                    input_index + 1,
+                    decibels(&input["sens_db"]),
+                    decibels(&input["level_db"])
+                ));
             }
-            let what = if on.is_empty() { "no input assigned".to_string() } else { on.join(", ") };
-            let h = h.step(format!("{id} 4x2 Pre-Mixer: {what}, summed onto bus {}", bus.to_uppercase()));
+            let what = if assigned.is_empty() { "no input assigned".to_string() } else { assigned.join(", ") };
+            let hop = hop.step(format!("{id} 4x2 Pre-Mixer: {what}, summed onto bus {}", bus.to_uppercase()));
             // No input assigned: the bus waits for one by design (idle on the signal map, XTM #25).
-            return Some(if on.is_empty() { h.idle() } else { h });
+            return Some(if assigned.is_empty() { hop.idle() } else { hop });
         }
     }
     for bus in ["a", "b"] {
         if crate::master_id(bus) != flow {
             continue;
         }
-        let c = &st["master"][bus];
-        let b = bus.to_uppercase();
-        let lvl = db(&c["level_db"]);
-        return Some(if c["source"] == "ext" {
-            Hop::new().flow(c["ext"].as_str().unwrap_or("")).step(format!("M457A Pre-Mixer Master {b}: EXTERNAL input, MASTER LEVEL {lvl}"))
+        let channel = &state["master"][bus];
+        let letter = bus.to_uppercase();
+        let level = decibels(&channel["level_db"]);
+        return Some(if channel["source"] == "ext" {
+            Hop::new()
+                .flow(channel["ext"].as_str().unwrap_or(""))
+                .step(format!("M457A Pre-Mixer Master {letter}: EXTERNAL input, MASTER LEVEL {level}"))
         } else {
             Hop::new()
                 .flow(crate::out_id("M457", bus))
                 .flow(crate::out_id("M457.2", bus))
-                .step(format!("M457A Pre-Mixer Master {b}: MIX of the two M457 bus {b}s, MASTER LEVEL {lvl}"))
+                .step(format!("M457A Pre-Mixer Master {letter}: MIX of the two M457 bus {letter}s, MASTER LEVEL {level}"))
         });
     }
     None
 }
 
-/// Gives the parameters of the PRE-MIX rack for the registry (wbs_plugin::params): the four inputs of each M457
-/// (premix/<m457|m457-2>/<n>/…) and the two channels of the M457A master (premix/master/<a|b>/…).
+/// Gives the parameters of the PRE-MIX rack for the registry (wbs_plugin, params.rs): the four inputs of each M457
+/// (premix/<m457|m457-2>/<input number>/…) and the two channels of the M457A master (premix/master/<a|b>/…).
 ///
-/// Why: IS-07, IS-12, the API card and LOGIC read and set the rack through these parameters.
+/// Why: IS-07, IS-12 (the NMOS (Networked Media Open Specifications) event and control interfaces), the API
+/// (application programming interface) card and LOGIC read and set the rack through these parameters.
 pub fn params() -> Vec<wbs_plugin::params::Param> {
     use wbs_plugin::params::Param;
-    const M: &str = "premix";
-    const A: &str = "/api/premix";
-    let (s, l) = (crate::SENS_RANGE, crate::LEVEL_RANGE);
-    let mut v = Vec::new();
+    const MODULE: &str = "premix";
+    const ENDPOINT: &str = "/api/premix";
+    let (sensitivity_range, level_range) = (crate::SENSITIVITY_RANGE, crate::LEVEL_RANGE);
+    let mut parameters = Vec::new();
     for id in crate::MIXERS {
         let key = id.to_lowercase().replace('.', "-");
-        for n in 1..=4 {
-            let (p, lb, r) = (format!("premix/{key}/{n}"), format!("{id} INPUT {n}"), format!("/mixers/{id}/inputs/{}", n - 1));
-            let b = |k: &str| format!(r#"{{"id": "{id}", "input": {n}, "{k}": $v}}"#);
-            v.push(Param::number(M, format!("{p}/sens"), format!("{lb} · SENSITIVITY"), s[0], s[1], "dB", 0.1).read(A, format!("{r}/sens_db")).write(A, b("sens_db")));
-            v.push(Param::number(M, format!("{p}/level"), format!("{lb} · LEVEL"), l[0], l[1], "dB", 0.1).read(A, format!("{r}/level_db")).write(A, b("level_db")).on_air());
-            v.push(Param::boolean(M, format!("{p}/a"), format!("{lb} · A")).read(A, format!("{r}/a")).write(A, b("a")).on_air());
-            v.push(Param::boolean(M, format!("{p}/b"), format!("{lb} · B")).read(A, format!("{r}/b")).write(A, b("b")).on_air());
-            v.push(Param::text(M, format!("{p}/input"), format!("{lb} · SOURCE")).read(A, format!("{r}/flow")).write(A, b("flow")).on_air());
+        for input_number in 1..=4 {
+            let (path, label, pointer) = (
+                format!("premix/{key}/{input_number}"),
+                format!("{id} INPUT {input_number}"),
+                format!("/mixers/{id}/inputs/{}", input_number - 1),
+            );
+            let body = |body_key: &str| format!(r#"{{"id": "{id}", "input": {input_number}, "{body_key}": $v}}"#);
+            parameters.push(
+                Param::number(MODULE, format!("{path}/sens"), format!("{label} · SENSITIVITY"), sensitivity_range[0], sensitivity_range[1], "dB", 0.1)
+                    .read(ENDPOINT, format!("{pointer}/sens_db"))
+                    .write(ENDPOINT, body("sens_db")),
+            );
+            parameters.push(
+                Param::number(MODULE, format!("{path}/level"), format!("{label} · LEVEL"), level_range[0], level_range[1], "dB", 0.1)
+                    .read(ENDPOINT, format!("{pointer}/level_db"))
+                    .write(ENDPOINT, body("level_db"))
+                    .on_air(),
+            );
+            parameters.push(Param::boolean(MODULE, format!("{path}/a"), format!("{label} · A")).read(ENDPOINT, format!("{pointer}/a")).write(ENDPOINT, body("a")).on_air());
+            parameters.push(Param::boolean(MODULE, format!("{path}/b"), format!("{label} · B")).read(ENDPOINT, format!("{pointer}/b")).write(ENDPOINT, body("b")).on_air());
+            parameters.push(
+                Param::text(MODULE, format!("{path}/input"), format!("{label} · SOURCE")).read(ENDPOINT, format!("{pointer}/flow")).write(ENDPOINT, body("flow")).on_air(),
+            );
         }
     }
-    for ch in ["a", "b"] {
-        let (p, lb, r) = (format!("premix/master/{ch}"), format!("M457A MASTER {}", ch.to_uppercase()), format!("/master/{ch}"));
-        let b = |k: &str| format!(r#"{{"id": "M457A", "ch": "{ch}", "{k}": $v}}"#);
-        v.push(Param::options(M, format!("{p}/source"), format!("{lb} · SOURCE"), &["mix", "ext"]).read(A, format!("{r}/source")).write(A, b("source")).on_air());
-        v.push(Param::text(M, format!("{p}/ext"), format!("{lb} · EXT")).read(A, format!("{r}/ext")).write(A, b("ext")).on_air());
-        v.push(Param::number(M, format!("{p}/level"), format!("{lb} · LEVEL"), l[0], l[1], "dB", 0.1).read(A, format!("{r}/level_db")).write(A, b("level_db")).on_air());
+    for channel in ["a", "b"] {
+        let (path, label, pointer) = (format!("premix/master/{channel}"), format!("M457A MASTER {}", channel.to_uppercase()), format!("/master/{channel}"));
+        let body = |body_key: &str| format!(r#"{{"id": "M457A", "ch": "{channel}", "{body_key}": $v}}"#);
+        parameters.push(
+            Param::options(MODULE, format!("{path}/source"), format!("{label} · SOURCE"), &["mix", "ext"])
+                .read(ENDPOINT, format!("{pointer}/source"))
+                .write(ENDPOINT, body("source"))
+                .on_air(),
+        );
+        parameters.push(Param::text(MODULE, format!("{path}/ext"), format!("{label} · EXT")).read(ENDPOINT, format!("{pointer}/ext")).write(ENDPOINT, body("ext")).on_air());
+        parameters.push(
+            Param::number(MODULE, format!("{path}/level"), format!("{label} · LEVEL"), level_range[0], level_range[1], "dB", 0.1)
+                .read(ENDPOINT, format!("{pointer}/level_db"))
+                .write(ENDPOINT, body("level_db"))
+                .on_air(),
+        );
     }
-    v
+    parameters
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
     fn every_parameter_reads_a_value_and_its_body_parses() {
-        let st = crate::status();
-        for p in super::params() {
-            let (_, ptr) = p.get.as_ref().unwrap();
-            assert!(st.pointer(ptr).is_some(), "{} reads nothing at {ptr}", p.path);
-            let probe = match &p.kind {
-                wbs_plugin::params::Kind::Enum(o) => serde_json::json!(o[0]),
+        let state = crate::status();
+        for parameter in super::params() {
+            let (_, pointer) = parameter.get.as_ref().unwrap();
+            assert!(state.pointer(pointer).is_some(), "{} reads nothing at {pointer}", parameter.path);
+            let probe = match &parameter.kind {
+                wbs_plugin::params::Kind::Enum(options) => serde_json::json!(options[0]),
                 wbs_plugin::params::Kind::Text => serde_json::json!(""),
                 _ => serde_json::json!(0),
             };
-            p.body(&probe).unwrap_or_else(|e| panic!("{e}"));
+            parameter.body(&probe).unwrap_or_else(|body_error| panic!("{body_error}"));
         }
     }
 
-    /// The path of a bus and of the master follows what is added to the mix and taken from it (the SDP contract,
-    /// host/tests/sdp_paths.rs: a=x-wbs-path must change with the mix).
+    /// The path of a bus and of the master follows what is added to the mix and taken from it (the SDP (Session
+    /// Description Protocol) contract, host/tests/sdp_paths.rs: a=x-wbs-path must change with the mix).
     #[test]
     fn the_path_follows_what_is_added_and_taken() {
         use wbs_plugin::path::Input;
-        let mut r = crate::Rack::new();
-        let set = |r: &mut crate::Rack, body: serde_json::Value| crate::api::apply(r, crate::body::parse(body.as_object().unwrap()).unwrap());
-        let on = |r: &crate::Rack, flow: &str, src: &str| {
-            let st = serde_json::to_value(crate::api::reply(r)).unwrap();
-            let h = super::hop_in(&st, flow).unwrap();
-            (h.inputs.contains(&Input::Flow(src.into())), format!("{h:?}"))
+        let mut rack_state = crate::Rack::new();
+        let set = |rack_state: &mut crate::Rack, body: serde_json::Value| {
+            crate::api::apply(rack_state, crate::body::parse(body.as_object().unwrap()).unwrap())
         };
-        let bus_b = crate::out_id("M457", "b");
-        set(&mut r, serde_json::json!({"id": "M457", "input": 2, "flow": "in-2"}));
-        let (has, w) = on(&r, &bus_b, "in-2");
-        assert!(!has && w.contains("no input assigned"), "INPUT 2 on bus A only, not yet on B: {w}");
+        let on = |rack_state: &crate::Rack, flow: &str, source: &str| {
+            let state = serde_json::to_value(crate::api::reply(rack_state)).unwrap();
+            let hop = super::hop_in(&state, flow).unwrap();
+            (hop.inputs.contains(&Input::Flow(source.into())), format!("{hop:?}"))
+        };
+        let first_mixer_second_bus = crate::out_id("M457", "b");
+        set(&mut rack_state, serde_json::json!({"id": "M457", "input": 2, "flow": "in-2"}));
+        let (has, what) = on(&rack_state, &first_mixer_second_bus, "in-2");
+        assert!(!has && what.contains("no input assigned"), "INPUT 2 on bus A only, not yet on B: {what}");
         // added to bus B
-        set(&mut r, serde_json::json!({"id": "M457", "input": 2, "b": true}));
-        let (has, w) = on(&r, &bus_b, "in-2");
-        assert!(has && w.contains("INPUT 2"), "added to bus B: {w}");
+        set(&mut rack_state, serde_json::json!({"id": "M457", "input": 2, "b": true}));
+        let (has, what) = on(&rack_state, &first_mixer_second_bus, "in-2");
+        assert!(has && what.contains("INPUT 2"), "added to bus B: {what}");
         // taken from bus B
-        set(&mut r, serde_json::json!({"id": "M457", "input": 2, "b": false}));
-        let (has, w) = on(&r, &bus_b, "in-2");
-        assert!(!has && !w.contains("INPUT 2"), "taken from bus B: {w}");
+        set(&mut rack_state, serde_json::json!({"id": "M457", "input": 2, "b": false}));
+        let (has, what) = on(&rack_state, &first_mixer_second_bus, "in-2");
+        assert!(!has && !what.contains("INPUT 2"), "taken from bus B: {what}");
         // the master: MIX of the buses, then an EXTERNAL line, then MIX again
-        let m = crate::master_id("a");
-        assert!(on(&r, &m, &crate::out_id("M457", "a")).0, "MASTER A mixes the M457 bus A");
-        set(&mut r, serde_json::json!({"id": "M457A", "ch": "a", "source": "ext", "ext": "line-1"}));
-        let (has, w) = on(&r, &m, "line-1");
-        assert!(has && w.contains("EXTERNAL") && !on(&r, &m, &crate::out_id("M457", "a")).0, "EXTERNAL in: {w}");
-        set(&mut r, serde_json::json!({"id": "M457A", "ch": "a", "source": "mix"}));
-        let (has, w) = on(&r, &m, "line-1");
-        assert!(!has && w.contains("MIX"), "EXTERNAL taken out: {w}");
+        let master_a = crate::master_id("a");
+        assert!(on(&rack_state, &master_a, &crate::out_id("M457", "a")).0, "MASTER A mixes the M457 bus A");
+        set(&mut rack_state, serde_json::json!({"id": "M457A", "ch": "a", "source": "ext", "ext": "line-1"}));
+        let (has, what) = on(&rack_state, &master_a, "line-1");
+        assert!(has && what.contains("EXTERNAL") && !on(&rack_state, &master_a, &crate::out_id("M457", "a")).0, "EXTERNAL in: {what}");
+        set(&mut rack_state, serde_json::json!({"id": "M457A", "ch": "a", "source": "mix"}));
+        let (has, what) = on(&rack_state, &master_a, "line-1");
+        assert!(!has && what.contains("MIX"), "EXTERNAL taken out: {what}");
     }
 
     #[test]
     fn the_app_declares_itself() {
         wbs_plugin::shape::declare(&super::APP);
         wbs_plugin::shape::declare(&super::MASTER);
-        let a = wbs_plugin::shape::app_of("wbs-premix-m457-2-a").unwrap();
-        assert_eq!((a.name, a.domain.name()), ("PREMIX", "MIXERS"), "wbs-premix-m457-2-a");
-        let a = wbs_plugin::shape::app_of("wbs-premix-master-b").unwrap();
-        assert_eq!((a.name, a.domain.name()), ("PREMIX MASTER", "MIXERS"), "wbs-premix-master-b");
+        let application = wbs_plugin::shape::app_of("wbs-premix-m457-2-a").unwrap();
+        assert_eq!((application.name, application.domain.name()), ("PREMIX", "MIXERS"), "wbs-premix-m457-2-a");
+        let application = wbs_plugin::shape::app_of("wbs-premix-master-b").unwrap();
+        assert_eq!((application.name, application.domain.name()), ("PREMIX MASTER", "MIXERS"), "wbs-premix-master-b");
     }
 }

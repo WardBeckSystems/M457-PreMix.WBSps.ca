@@ -11,13 +11,13 @@
  *
  * Why: the MIX face draws from it, and each POST answers with it.
  */
-export interface PreMix {
+export interface Premix {
   /** The pre-mixers by id (M457, M457.2). */
   mixers: Record<string, Mixer>;
   master: Master;
-  /** The range of SENSITIVITY, dB. */
+  /** The range of SENSITIVITY, decibels. */
   sens_range: number[];
-  /** The range of MIXER LEVEL and MASTER LEVEL, dB. The bottom is off. */
+  /** The range of MIXER LEVEL and MASTER LEVEL, decibels. The bottom is off. */
   level_range: number[];
 }
 
@@ -26,7 +26,7 @@ export interface Mixer {
   /** M457 or M457.2. */
   id: string;
   /** The four inputs. */
-  inputs: PreIn[];
+  inputs: PremixInput[];
   /** The flow of bus A. */
   out_a: string;
   /** The flow of bus B. */
@@ -42,37 +42,37 @@ export interface Mixer {
 }
 
 /** One input of an M457. Why: the four input columns of the M457 face draw from it. */
-export interface PreIn {
-  /** The MXL flow of the input ("" for none). */
+export interface PremixInput {
+  /** The MXL (Media eXchange Layer) flow of the input ("" for none). */
   flow: string;
   /** The name of the flow, as its sender gives it. */
   label: string;
-  /** The SENSITIVITY trim, dB (−15 … +15). */
+  /** The SENSITIVITY trim, decibels (−15 … +15). */
   sens_db: number;
-  /** MIXER LEVEL, dB (−60 = OFF … +10). */
+  /** MIXER LEVEL, decibels (−60 = OFF … +10). */
   level_db: number;
   /** The assign to bus A. */
   a: boolean;
   /** The assign to bus B. */
   b: boolean;
-  /** The peak of each channel of the input, dBFS (−120 for silence). */
+  /** The peak of each channel of the input, dBFS (decibels relative to Full Scale; −120 for silence). */
   dbfs: number[];
 }
 
 /** The two channels of the M457A. Why: the face picks a channel by its letter. */
 export interface Master {
-  a: MasterCh;
-  b: MasterCh;
+  a: MasterChannel;
+  b: MasterChannel;
 }
 
 /** One channel (A or B) of the M457A master. Why: the M457A face draws from it. */
-export interface MasterCh {
+export interface MasterChannel {
   source: Source;
   /** The EXTERNAL flow ("" for none). */
   ext: string;
   /** The name of the EXTERNAL flow, as its sender gives it. */
   ext_label: string;
-  /** MASTER LEVEL, dB (−60 = OFF … +10). */
+  /** MASTER LEVEL, decibels (−60 = OFF … +10). */
   level_db: number;
   /** The peak of each channel of the output, dBFS. */
   dbfs: number[];
@@ -86,18 +86,18 @@ export interface MasterCh {
 export type Source = "mix" | "ext";
 
 /** The POST /api/premix body: one input of an M457, or one channel of the M457A. Why: `post` applies one of them. */
-export type PreMixPost = InputSet | MasterSet;
+export type PremixPost = InputSet | MasterSet;
 
 /** A change to one input of an M457: `id`, `input` and the keys that change. Why: the M457 knobs, keys and picks send it. */
 export interface InputSet {
   id: MixerId;
   /** The input, 1 … 4. */
   input: number;
-  /** The MXL flow of the input ("" for none). It cannot be an output of the rack. */
+  /** The MXL (Media eXchange Layer) flow of the input ("" for none). It cannot be an output of the rack. */
   flow?: string;
-  /** SENSITIVITY, dB (−15 … +15). */
+  /** SENSITIVITY, decibels (−15 … +15). */
   sens_db?: number;
-  /** MIXER LEVEL, dB (−60 = OFF … +10). */
+  /** MIXER LEVEL, decibels (−60 = OFF … +10). */
   level_db?: number;
   /** The assign to bus A. */
   a?: boolean;
@@ -108,7 +108,7 @@ export interface InputSet {
 /** The id of an M457. Why: the face names the pre-mixer it changes. */
 export type MixerId = "M457" | "M457.2";
 
-/** A change to one channel of the M457A: `ch` and the keys that change. Why: the M457A keys, knob and pick send it. */
+/** A change to one channel of the M457A: the channel and the keys that change. Why: the M457A keys, knob and pick send it. */
 export interface MasterSet {
   id: MasterId;
   ch: Bus;
@@ -116,7 +116,7 @@ export interface MasterSet {
   source?: Source;
   /** The EXTERNAL flow ("" for none). It cannot be an output of the rack. */
   ext?: string;
-  /** MASTER LEVEL, dB (−60 = OFF … +10). */
+  /** MASTER LEVEL, decibels (−60 = OFF … +10). */
   level_db?: number;
 }
 

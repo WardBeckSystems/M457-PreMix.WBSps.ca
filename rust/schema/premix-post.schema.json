@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "PreMixPost",
+  "title": "PremixPost",
   "description": "The POST /api/premix body: one input of an M457, or one channel of the M457A. Why: `post` applies one of them.",
   "anyOf": [
     {
@@ -29,16 +29,16 @@
           "minimum": 0.0
         },
         "flow": {
-          "description": "The MXL flow of the input (\"\" for none). It cannot be an output of the rack.",
+          "description": "The MXL (Media eXchange Layer) flow of the input (\"\" for none). It cannot be an output of the rack.",
           "type": "string"
         },
         "sens_db": {
-          "description": "SENSITIVITY, dB (−15 … +15).",
+          "description": "SENSITIVITY, decibels (−15 … +15).",
           "type": "number",
           "format": "double"
         },
         "level_db": {
-          "description": "MIXER LEVEL, dB (−60 = OFF … +10).",
+          "description": "MIXER LEVEL, decibels (−60 = OFF … +10).",
           "type": "number",
           "format": "double"
         },
@@ -61,7 +61,7 @@
       ]
     },
     "MasterSet": {
-      "description": "A change to one channel of the M457A: `ch` and the keys that change. Why: the M457A keys, knob and pick send it.",
+      "description": "A change to one channel of the M457A: the channel and the keys that change. Why: the M457A keys, knob and pick send it.",
       "type": "object",
       "required": [
         "ch",
@@ -87,7 +87,7 @@
           "type": "string"
         },
         "level_db": {
-          "description": "MASTER LEVEL, dB (−60 = OFF … +10).",
+          "description": "MASTER LEVEL, decibels (−60 = OFF … +10).",
           "type": "number",
           "format": "double"
         }

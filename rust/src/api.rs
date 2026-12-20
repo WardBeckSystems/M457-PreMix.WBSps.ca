@@ -1,96 +1,124 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The API of the PRE-MIXERS rack: GET and POST /api/premix, and the devices list (GET /api/plugins).
+//! The API (application programming interface) of the PRE-MIXERS rack: GET and POST /api/premix, and the devices
+//! list (GET /api/plugins).
 //!
 //! Why a separate file: the API reads and changes the rack, but does not play audio or touch the disk itself.
 //! Used by: lib.rs (re-exports `status`, `post`, `devices`), plugin.rs.
 
-use crate::body::{parse, Bus, MixerId, PreMixPost};
+use crate::body::{parse, Bus, MixerId, PremixPost};
 use crate::store::save;
-use crate::{master_id, out_id, rack, types, Rack, LEVEL_RANGE, MIXERS, REV, SENS_RANGE};
+use crate::{master_id, out_id, rack, types, Rack, LEVEL_RANGE, MIXERS, RECEIVER_REVISION, SENSITIVITY_RANGE};
 use serde_json::{json, Map, Value};
 use std::sync::atomic::Ordering;
 use wbs_rackio::lock;
 
-/// Gives peaks in dBFS, rounded to 0.1 dB, −120 for silence. Why: the faces show dBFS.
-fn db(v: &[f32]) -> Vec<f64> {
-    v.iter().map(|p| if *p > 1e-6 { (20.0 * p.log10() as f64 * 10.0).round() / 10.0 } else { -120.0 }).collect()
+/// Gives peaks in dBFS (decibels relative to Full Scale), rounded to 0.1 decibels, −120 for silence. Why: the faces
+/// show dBFS.
+fn peaks_dbfs(peaks: &[f32]) -> Vec<f64> {
+    peaks.iter().map(|peak| if *peak > 1e-6 { (20.0 * peak.log10() as f64 * 10.0).round() / 10.0 } else { -120.0 }).collect()
 }
 
 /// Gives the state for GET /api/premix: both M457s, the master, and the ranges.
 ///
-/// Why: the MIX face of the XTM draws from this answer, and each POST answers with it.
+/// Why: the MIX face of the XTM (Ward-Beck XTM console) draws from this answer, and each POST answers with it.
 pub fn status() -> Value {
     serde_json::to_value(reply(&lock(rack()))).unwrap_or(Value::Null)
 }
 
-/// Gives the typed reply of rack `r` (types.rs). Why: `status` sends it, and the tests compare it with the old JSON.
-pub(crate) fn reply(r: &Rack) -> types::PreMix {
+/// Gives the typed reply of rack `rack_state` (types.rs). Why: `status` sends it, and the tests compare it with the
+/// old JSON (JavaScript Object Notation).
+pub(crate) fn reply(rack_state: &Rack) -> types::Premix {
     let mixers = MIXERS
         .iter()
-        .zip(&r.mixers)
-        .map(|(id, m)| {
-            let inputs = m
+        .zip(&rack_state.mixers)
+        .map(|(id, mixer)| {
+            let inputs = mixer
                 .inputs
                 .iter()
-                .map(|i| types::PreIn { flow: i.flow.clone(), label: i.label.clone(), sens_db: i.sens_db, level_db: i.level_db, a: i.a, b: i.b, dbfs: db(&i.peak) })
+                .map(|input| types::PremixInput {
+                    flow: input.flow.clone(),
+                    label: input.label.clone(),
+                    sensitivity_decibels: input.sensitivity_decibels,
+                    level_decibels: input.level_decibels,
+                    assigned_to_first_bus: input.assigned_to_first_bus,
+                    assigned_to_second_bus: input.assigned_to_second_bus,
+                    dbfs: peaks_dbfs(&input.peak),
+                })
                 .collect();
-            let mixer = types::Mixer { id: id.to_string(), inputs, out_a: out_id(id, "a"), out_b: out_id(id, "b"), a_dbfs: db(&m.peak[0]), b_dbfs: db(&m.peak[1]), channels: m.channels, error: m.error.clone() };
-            (id.to_string(), mixer)
+            let mixer_reply = types::Mixer {
+                id: id.to_string(),
+                inputs,
+                output_flow_first_bus: out_id(id, "a"),
+                output_flow_second_bus: out_id(id, "b"),
+                first_bus_dbfs: peaks_dbfs(&mixer.peak[0]),
+                second_bus_dbfs: peaks_dbfs(&mixer.peak[1]),
+                channels: mixer.channels,
+                error: mixer.error.clone(),
+            };
+            (id.to_string(), mixer_reply)
         })
         .collect();
-    let chan = |k: usize, bus: &str| {
-        let c = &r.master[k];
-        types::MasterCh {
-            source: if c.ext_source { types::Source::Ext } else { types::Source::Mix },
-            ext: c.ext.clone(),
-            ext_label: c.ext_label.clone(),
-            level_db: c.level_db,
-            dbfs: db(&c.peak),
+    let master_channel = |channel_index: usize, bus: &str| {
+        let channel = &rack_state.master[channel_index];
+        types::MasterChannel {
+            source: if channel.plays_external { types::Source::External } else { types::Source::Mix },
+            external_flow: channel.external_flow.clone(),
+            external_label: channel.external_label.clone(),
+            level_decibels: channel.level_decibels,
+            dbfs: peaks_dbfs(&channel.peak),
             out_flow: master_id(bus),
             out_label: format!("M457A MASTER {}", bus.to_uppercase()),
         }
     };
-    types::PreMix { mixers, master: types::Master { a: chan(0, "a"), b: chan(1, "b") }, sens_range: SENS_RANGE, level_range: LEVEL_RANGE }
+    types::Premix {
+        mixers,
+        master: types::Master { first_channel: master_channel(0, "a"), second_channel: master_channel(1, "b") },
+        sensitivity_range: SENSITIVITY_RANGE,
+        level_range: LEVEL_RANGE,
+    }
 }
 
 /// Gives the devices of the rack (GET /api/plugins): the two M457 pre-mixers and the M457A master.
 ///
 /// Why: the Tap lists each device of each plugin. The call is fast: it reads the rack under its lock.
 pub fn devices() -> Vec<wbs_plugin::Device> {
-    let r = lock(rack());
-    let mut v: Vec<wbs_plugin::Device> = MIXERS
+    let rack_state = lock(rack());
+    let mut devices: Vec<wbs_plugin::Device> = MIXERS
         .iter()
-        .zip(&r.mixers)
+        .zip(&rack_state.mixers)
         .enumerate()
-        .map(|(k, (id, m))| wbs_plugin::Device {
+        .map(|(mixer_index, (id, mixer))| wbs_plugin::Device {
             id: id.to_string(),
             label: format!("{id} PRE-MIXER"),
             kind: "pre-mixer".into(),
-            on: r.outs[2 * k].is_some() || r.outs[2 * k + 1].is_some(),
+            on: rack_state.transmitters[2 * mixer_index].is_some() || rack_state.transmitters[2 * mixer_index + 1].is_some(),
             writes: vec![out_id(id, "a"), out_id(id, "b")],
-            reads: m.inputs.iter().filter(|i| !i.flow.is_empty()).map(|i| i.flow.clone()).collect(),
+            reads: mixer.inputs.iter().filter(|input| !input.flow.is_empty()).map(|input| input.flow.clone()).collect(),
             endpoints: vec![format!("/api/premix#{id}")],
-            extra: json!({"channels": m.channels, "error": m.error}),
+            extra: json!({"channels": mixer.channels, "error": mixer.error}),
         })
         .collect();
-    v.push(wbs_plugin::Device {
+    let source_name = |channel_index: usize| if rack_state.master[channel_index].plays_external { "ext" } else { "mix" };
+    devices.push(wbs_plugin::Device {
         id: "M457A".into(),
         label: "M457A PRE-MIXER MASTER".into(),
         kind: "pre-mixer-master".into(),
-        on: r.outs[4].is_some() || r.outs[5].is_some(),
+        on: rack_state.transmitters[4].is_some() || rack_state.transmitters[5].is_some(),
         writes: vec![master_id("a"), master_id("b")],
         // Each channel reads the buses of the pre-mixers, or its EXTERNAL line.
         reads: ["a", "b"]
             .iter()
-            .zip(&r.master)
-            .flat_map(|(bus, c)| if c.ext_source { vec![c.ext.clone()] } else { MIXERS.iter().map(|m| out_id(m, bus)).collect() })
-            .filter(|f| !f.is_empty())
+            .zip(&rack_state.master)
+            .flat_map(|(bus, channel)| {
+                if channel.plays_external { vec![channel.external_flow.clone()] } else { MIXERS.iter().map(|mixer| out_id(mixer, bus)).collect() }
+            })
+            .filter(|flow| !flow.is_empty())
             .collect(),
         endpoints: vec!["/api/premix#M457A".into()],
-        extra: json!({"a": {"source": if r.master[0].ext_source { "ext" } else { "mix" }, "level_db": r.master[0].level_db},
-                      "b": {"source": if r.master[1].ext_source { "ext" } else { "mix" }, "level_db": r.master[1].level_db}}),
+        extra: json!({"a": {"source": source_name(0), "level_db": rack_state.master[0].level_decibels},
+                      "b": {"source": source_name(1), "level_db": rack_state.master[1].level_decibels}}),
     });
-    v
+    devices
 }
 
 /// Does one POST /api/premix: an input of an M457, or a channel of the M457A. Saves premix.json and answers with the
@@ -98,52 +126,52 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
 ///
 /// Why: each knob, key and pick of the MIX face comes here. `body::parse` reads the whole body first, so a bad key
 /// changes nothing. A new flow tells the worker to open the receivers again.
-pub fn post(d: &Map<String, Value>) -> Result<Value, String> {
-    apply(&mut lock(rack()), parse(d)?);
+pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
+    apply(&mut lock(rack()), parse(body)?);
     save();
     Ok(status())
 }
 
-/// Applies a typed POST body to rack `r`. Why: `post` and the tests share it.
-pub(crate) fn apply(r: &mut Rack, body: PreMixPost) {
+/// Applies a typed POST body to rack `rack_state`. Why: `post` and the tests share it.
+pub(crate) fn apply(rack_state: &mut Rack, body: PremixPost) {
     match body {
-        PreMixPost::Master(m) => {
-            let c = &mut r.master[if m.ch == Bus::A { 0 } else { 1 }];
-            if let Some(s) = m.source {
-                c.ext_source = s == types::Source::Ext;
+        PremixPost::Master(change) => {
+            let channel = &mut rack_state.master[if change.channel == Bus::A { 0 } else { 1 }];
+            if let Some(source) = change.source {
+                channel.plays_external = source == types::Source::External;
             }
-            if let Some(e) = m.ext {
-                if c.ext != e {
-                    c.ext = e;
-                    c.ext_label.clear();
-                    REV.fetch_add(1, Ordering::AcqRel);
+            if let Some(external_flow) = change.external_flow {
+                if channel.external_flow != external_flow {
+                    channel.external_flow = external_flow;
+                    channel.external_label.clear();
+                    RECEIVER_REVISION.fetch_add(1, Ordering::AcqRel);
                 }
             }
-            if let Some(l) = m.level_db {
-                c.level_db = l;
+            if let Some(level_decibels) = change.level_decibels {
+                channel.level_decibels = level_decibels;
             }
         }
-        PreMixPost::Input(s) => {
-            let i = &mut r.mixers[if s.id == MixerId::M457 { 0 } else { 1 }].inputs[s.input - 1];
-            if let Some(f) = s.flow {
-                if i.flow != f {
-                    i.flow = f;
-                    i.label.clear();
-                    i.peak.clear();
-                    REV.fetch_add(1, Ordering::AcqRel);
+        PremixPost::Input(change) => {
+            let input = &mut rack_state.mixers[if change.id == MixerId::M457 { 0 } else { 1 }].inputs[change.input - 1];
+            if let Some(flow) = change.flow {
+                if input.flow != flow {
+                    input.flow = flow;
+                    input.label.clear();
+                    input.peak.clear();
+                    RECEIVER_REVISION.fetch_add(1, Ordering::AcqRel);
                 }
             }
-            if let Some(v) = s.sens_db {
-                i.sens_db = v;
+            if let Some(sensitivity_decibels) = change.sensitivity_decibels {
+                input.sensitivity_decibels = sensitivity_decibels;
             }
-            if let Some(v) = s.level_db {
-                i.level_db = v;
+            if let Some(level_decibels) = change.level_decibels {
+                input.level_decibels = level_decibels;
             }
-            if let Some(v) = s.a {
-                i.a = v;
+            if let Some(assigned) = change.assigned_to_first_bus {
+                input.assigned_to_first_bus = assigned;
             }
-            if let Some(v) = s.b {
-                i.b = v;
+            if let Some(assigned) = change.assigned_to_second_bus {
+                input.assigned_to_second_bus = assigned;
             }
         }
     }
@@ -154,10 +182,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn devices_two_pre_mixers_and_the_master() {
-        let d = devices();
-        assert_eq!(d.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["M457", "M457.2", "M457A"]);
-        assert_eq!(d[1].writes, ["wbs-premix-m457-2-a", "wbs-premix-m457-2-b"]);
-        assert_eq!(d[2].kind, "pre-mixer-master");
+    fn devices_two_premixers_and_the_master() {
+        let devices = devices();
+        assert_eq!(devices.iter().map(|device| device.id.as_str()).collect::<Vec<_>>(), ["M457", "M457.2", "M457A"]);
+        assert_eq!(devices[1].writes, ["wbs-premix-m457-2-a", "wbs-premix-m457-2-b"]);
+        assert_eq!(devices[2].kind, "pre-mixer-master");
     }
 }

@@ -20,22 +20,22 @@ import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
 import { premix, MIXERS, busName, setBusName, BUS_NAMES, type Bus, type MixerId } from './premix';
 import { setDotName } from '../../src/views/xtm/lib/dot-name';
 import { openDotKeyboard } from '../../src/views/xtm/lib/dot-keyboard';
-import { m457Html, sensKnob, levelKnob, tapes } from './M457';
+import { mixerModulesHtml, sensitivityKnob, levelKnob, tapes } from './M457';
 import { editTape, tapeBusy } from '../../src/modules/masking-tape';
-import { m457aHtml, masterKnob } from './M457A';
+import { masterModulesHtml, masterKnob } from './M457A';
 
 /** Gives the knob of a panel key, its value now, and the function that sends a new value. Why: drag and wheel work the same on each knob. */
-function knobOf(id: string, key: string): { k: PanelKnob; now: number; send: (v: number) => void } | null {
-  const m = /^([sl])(\d)$/.exec(key), mm = /^lv_([ab])$/.exec(key);
-  if (m && id !== 'M457A') {
-    const n = +m[2], inp = premix.mixer(id).inputs[n - 1];
-    const k = m[1] === 's' ? sensKnob(n, 0) : levelKnob(n, 0);
-    const field = m[1] === 's' ? 'sens_db' : 'level_db';
-    return { k, now: inp[field], send: (v) => premix.set({ id: id as MixerId, input: n, [field]: v }) };
+function knobOf(id: string, key: string): { knob: PanelKnob; now: number; send: (value: number) => void } | null {
+  const inputMatch = /^([sl])(\d)$/.exec(key), masterMatch = /^lv_([ab])$/.exec(key);
+  if (inputMatch && id !== 'M457A') {
+    const inputNumber = +inputMatch[2], input = premix.mixer(id).inputs[inputNumber - 1];
+    const knob = inputMatch[1] === 's' ? sensitivityKnob(inputNumber, 0) : levelKnob(inputNumber, 0);
+    const field = inputMatch[1] === 's' ? 'sens_db' : 'level_db';
+    return { knob, now: input[field], send: (value) => premix.set({ id: id as MixerId, input: inputNumber, [field]: value }) };
   }
-  if (mm && id === 'M457A') {
-    const ch = mm[1] as 'a' | 'b';
-    return { k: masterKnob(ch, 0), now: premix.s.master[ch].level_db, send: (v) => premix.set({ id, ch, level_db: v }) };
+  if (masterMatch && id === 'M457A') {
+    const channel = masterMatch[1] as 'a' | 'b';
+    return { knob: masterKnob(channel, 0), now: premix.state.master[channel].level_db, send: (value) => premix.set({ id, ch: channel, level_db: value }) };
   }
   return null;
 }
@@ -44,93 +44,95 @@ function knobOf(id: string, key: string): { k: PanelKnob; now: number; send: (v:
 export class PreMixView {
   private dragging = false;
   private stamp = -1;
-  constructor(private el: HTMLElement) {}
+  constructor(private element: HTMLElement) {}
 
   /** Draws the rack and adds the listeners and the frame loop. */
   build(): this {
     installKnobDefs();
     premix.onChange(() => this.render());
-    premix.watch(this.el);
-    racks.onChange(drawWhenShown(this.el, () => this.render())); // The flows that the selectors offer.
-    racks.watch(this.el);
+    premix.watch(this.element);
+    racks.onChange(drawWhenShown(this.element, () => this.render())); // The flows that the selectors offer.
+    racks.watch(this.element);
     this.render();
-    this.el.addEventListener('change', (e) => {
-      const t = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-pm-input], select[data-pm-ext]');
-      if (!t) return;
-      if (t.dataset.pmExt) premix.set({ id: 'M457A', ch: t.dataset.pmExt as Bus, ext: t.value, ...(t.value ? { source: 'ext' } : {}) });
-      else premix.set({ id: t.dataset.pmMixer as MixerId, input: +t.dataset.pmInput!, flow: t.value });
+    this.element.addEventListener('change', (changeEvent) => {
+      const select = (changeEvent.target as HTMLElement).closest<HTMLSelectElement>('select[data-pm-input], select[data-pm-ext]');
+      if (!select) return;
+      if (select.dataset.pmExt) premix.set({ id: 'M457A', ch: select.dataset.pmExt as Bus, ext: select.value, ...(select.value ? { source: 'ext' } : {}) });
+      else premix.set({ id: select.dataset.pmMixer as MixerId, input: +select.dataset.pmInput!, flow: select.value });
     });
-    this.el.addEventListener('click', (e) => {
-      const tp = (e.target as HTMLElement).closest<HTMLElement>('.pm-tape[data-mtape]');
-      if (tp) { e.stopPropagation(); editTape(tp, tapes, () => this.render(), 16); return; }
-      const nm = (e.target as HTMLElement).closest<HTMLElement>('[data-pm-bus-name]');
-      if (nm) {
-        const ch = nm.dataset.pmBusName as 'a' | 'b';
+    this.element.addEventListener('click', (clickEvent) => {
+      const tape = (clickEvent.target as HTMLElement).closest<HTMLElement>('.pm-tape[data-mtape]');
+      if (tape) { clickEvent.stopPropagation(); editTape(tape, tapes, () => this.render(), 16); return; }
+      const nameScreen = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-pm-bus-name]');
+      if (nameScreen) {
+        const bus = nameScreen.dataset.pmBusName as 'a' | 'b';
         openDotKeyboard({
-          title: `CHANNEL ${ch.toUpperCase()} NAME`, value: BUS_NAMES[ch] ?? '', max: 8, words: Object.values(BUS_NAMES),
-          done: (v) => {
-            setBusName(ch, v);
-            this.el.querySelectorAll<HTMLElement>(`[data-pm-bus-name="${ch}"]`).forEach((x) => setDotName(x, busName(ch), 8, 'yellow'));
-            this.el.querySelectorAll<HTMLElement>(`[data-pm-bus="${ch}"]`).forEach((x) => { x.textContent = busName(ch); });
+          title: `CHANNEL ${bus.toUpperCase()} NAME`, value: BUS_NAMES[bus] ?? '', max: 8, words: Object.values(BUS_NAMES),
+          done: (name) => {
+            setBusName(bus, name);
+            this.element.querySelectorAll<HTMLElement>(`[data-pm-bus-name="${bus}"]`).forEach((screen) => setDotName(screen, busName(bus), 8, 'yellow'));
+            this.element.querySelectorAll<HTMLElement>(`[data-pm-bus="${bus}"]`).forEach((label) => { label.textContent = busName(bus); });
           },
         });
         return;
       }
-      const b = (e.target as HTMLElement).closest<HTMLElement>('button[data-ir-mod]');
-      if (!b || !premix.online) return;
-      const id = b.dataset.irMod!, key = b.dataset.irKey!;
-      const ab = /^([ab])(\d)$/.exec(key), src = /^src_([ab])$/.exec(key);
-      if (ab) { const n = +ab[2], i = premix.mixer(id).inputs[n - 1]; premix.set({ id: id as MixerId, input: n, [ab[1]]: !i[ab[1] as Bus] }); }
-      else if (src) premix.set({ id: 'M457A', ch: src[1] as Bus, source: b.dataset.irVal === '1' ? 'ext' : 'mix' });
+      const button = (clickEvent.target as HTMLElement).closest<HTMLElement>('button[data-ir-mod]');
+      if (!button || !premix.online) return;
+      const id = button.dataset.irMod!, key = button.dataset.irKey!;
+      const assignMatch = /^([ab])(\d)$/.exec(key), sourceMatch = /^src_([ab])$/.exec(key);
+      if (assignMatch) {
+        const inputNumber = +assignMatch[2], input = premix.mixer(id).inputs[inputNumber - 1];
+        premix.set({ id: id as MixerId, input: inputNumber, [assignMatch[1]]: !input[assignMatch[1] as Bus] });
+      } else if (sourceMatch) premix.set({ id: 'M457A', ch: sourceMatch[1] as Bus, source: button.dataset.irVal === '1' ? 'ext' : 'mix' });
       this.render();
     });
-    this.el.addEventListener('pointerdown', (e) => this.drag(e));
-    this.el.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
-    shownFrames(this.el, () => this.paint());
+    this.element.addEventListener('pointerdown', (pointerEvent) => this.drag(pointerEvent));
+    this.element.addEventListener('wheel', (wheelEvent) => this.wheel(wheelEvent), { passive: false });
+    shownFrames(this.element, () => this.paint());
     return this;
   }
 
   /** Draws the rack again, but not while a tape or a knob is in use. */
   private render(): void {
-    if (tapeBusy(this.el)) return;
+    if (tapeBusy(this.element)) return;
     if (this.dragging) return;
     // Only the modules that changed are drawn again (src/modules/rack-patch.ts).
-    patchRack(this.el, `<div class="wbs-bay ir-bay pm-bay">${MIXERS.map(m457Html).join('')}${m457aHtml()}</div>`);
-    this.el.querySelectorAll<HTMLElement>('[data-pm-bus-name]').forEach((e) => setDotName(e, busName(e.dataset.pmBusName as 'a' | 'b'), 8, 'yellow'));
-    fitVus(this.el); // The size of the M466M / M467 VU on this module.
+    patchRack(this.element, `<div class="wbs-bay ir-bay pm-bay">${MIXERS.map(mixerModulesHtml).join('')}${masterModulesHtml()}</div>`);
+    this.element.querySelectorAll<HTMLElement>('[data-pm-bus-name]').forEach((screen) => setDotName(screen, busName(screen.dataset.pmBusName as 'a' | 'b'), 8, 'yellow'));
+    fitVus(this.element); // The size of the M466M / M467 VU (volume unit meter) on this module.
     this.stamp = -1;
   }
 
-  /** Turns a knob to place `t` (0 … 1), sends it, and turns the knob at once. */
-  private turn(knob: HTMLElement, t: number): void {
-    const k = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
-    if (!k) return;
-    const v = fromT(k.k, Math.max(0, Math.min(1, t)));
-    if (v === k.now) return;
-    k.send(v);
-    knob.querySelectorAll('.ir-rot').forEach((g) => g.setAttribute('transform', `rotate(${(-150 + 300 * toT(k.k, v)).toFixed(1)})`));
-    knob.title = `${k.k.label} ${k.k.fmt!(v)}`;
+  /** Turns a knob to place `travel` (0 … 1), sends it, and turns the knob at once. */
+  private turn(knob: HTMLElement, travel: number): void {
+    const found = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
+    if (!found) return;
+    const value = fromT(found.knob, Math.max(0, Math.min(1, travel)));
+    if (value === found.now) return;
+    found.send(value);
+    knob.querySelectorAll('.ir-rot').forEach((rotor) => rotor.setAttribute('transform', `rotate(${(-150 + 300 * toT(found.knob, value)).toFixed(1)})`));
+    knob.title = `${found.knob.label} ${found.knob.fmt!(value)}`;
   }
 
   /** Turns a knob by the drag law (src/modules/knob-drag.ts). */
-  private drag(e: PointerEvent): void {
-    const knob = (e.target as HTMLElement).closest<HTMLElement>('.ir-knob[data-ir-mod]');
+  private drag(pointerEvent: PointerEvent): void {
+    const knob = (pointerEvent.target as HTMLElement).closest<HTMLElement>('.ir-knob[data-ir-mod]');
     if (!knob || !premix.online) return;
-    const k = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
-    if (!k) return;
+    const found = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
+    if (!found) return;
     this.dragging = true;
-    knobDragT(e, knob, k.k, toT(k.k, k.now), (t) => this.turn(knob, t), () => { this.dragging = false; this.render(); });
+    knobDragT(pointerEvent, knob, found.knob, toT(found.knob, found.now), (travel) => this.turn(knob, travel), () => { this.dragging = false; this.render(); });
   }
 
   /** Turns a knob by the wheel: 1 % a notch, or a step. */
-  private wheel(e: WheelEvent): void {
-    const knob = (e.target as HTMLElement).closest<HTMLElement>('.ir-knob[data-ir-mod]');
+  private wheel(wheelEvent: WheelEvent): void {
+    const knob = (wheelEvent.target as HTMLElement).closest<HTMLElement>('.ir-knob[data-ir-mod]');
     if (!knob || !premix.online) return;
-    const k = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
-    if (!k) return;
-    e.preventDefault();
-    const d = wheelT(e, k.k);
-    if (d) this.turn(knob, toT(k.k, k.now) + d);
+    const found = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
+    if (!found) return;
+    wheelEvent.preventDefault();
+    const travelChange = wheelT(wheelEvent, found.knob);
+    if (travelChange) this.turn(knob, toT(found.knob, found.now) + travelChange);
   }
 
   /** Paints the signal lamps after a new answer of the TAP, and the VUs at each frame while they move. Why: the frame loop calls it while the rack shows. */
@@ -139,17 +141,17 @@ export class PreMixView {
     this.stamp = premix.stamp;
     if (fresh) {
       for (const id of MIXERS) {
-        premix.mixer(id).inputs.forEach((i, k) => {
-          const lit = premix.online && Math.max(-120, ...i.dbfs) > -50;
-          this.el.querySelector(`[data-pm="${id}"] [data-ir-lamp="sig${k + 1}"]`)?.classList.toggle('lit', lit);
+        premix.mixer(id).inputs.forEach((input, inputIndex) => {
+          const lit = premix.online && Math.max(-120, ...input.dbfs) > -50;
+          this.element.querySelector(`[data-pm="${id}"] [data-ir-lamp="sig${inputIndex + 1}"]`)?.classList.toggle('lit', lit);
         });
       }
     }
-    for (const ch of ['a', 'b'] as const) {
-      const needle = this.el.querySelector(`[data-pm="M457A"] [data-ir-vu="vu_${ch}"] .ir-vu-needle`);
-      const d = premix.s.master[ch].dbfs;
-      // 0 VU is −20 dBFS of the console.
-      if (needle) moveVane(needle, premix.online && d.length ? Math.max(...d) + 20 : -30);
+    for (const channel of ['a', 'b'] as const) {
+      const needle = this.element.querySelector(`[data-pm="M457A"] [data-ir-vu="vu_${channel}"] .ir-vu-needle`);
+      const peaks = premix.state.master[channel].dbfs;
+      // 0 VU is −20 dBFS (decibels relative to Full Scale) of the console.
+      if (needle) moveVane(needle, premix.online && peaks.length ? Math.max(...peaks) + 20 : -30);
     }
   }
 }

@@ -2,30 +2,27 @@
 //! The PRE-MIXERS rack of the Tap (the XTM's MIX tab): two M457 Pre-Mixer modules and the M457A Pre-Mixer Master,
 //! after the Ward-Beck modules (1975|8).
 //!
-//!   M457   A 4 × 2 pre-mixer: four inputs. Each input has its SENSITIVITY (a trim over 30 dB, here −15 … +15 dB),
-//!          its MIXER LEVEL (normally with 10 dB "in hand": −60 (off) … +10 dB), and two assign switches that put it
+//!   M457   A 4 × 2 pre-mixer: four inputs. Each input has its SENSITIVITY (a trim over 30 decibels, here −15 … +15
+//!          decibels), its MIXER LEVEL (normally with 10 decibels "in hand": −60 (off) … +10 decibels), and two assign switches that put it
 //!          on the A and / or B summing bus. The summing outputs of both buses come out (pins 14/R and 15/S of the
 //!          module), for another pre-mixer or the master.
 //!   M457A  The master: two identical channels, A and B. Each takes the summing bus of the pre-mixers (MIX) or an
 //!          EXTERNAL 600 Ω line (its SW10), then a MASTER LEVEL into the output of the booster amplifier.
 //!
-//! Here each input is an MXL receiver (any flow, 1 … 64 channels), and each output is an MXL transmitter: bus A and
+//! Here each input is an MXL (Media eXchange Layer) receiver (any flow, 1 … 64 channels), and each output is an MXL transmitter: bus A and
 //! bus B of each M457 (wbs-premix-m457-a …) and A and B of the master (wbs-premix-master-a, -b). As each routing point
-//! here, it is N channels: a bus is as wide as the widest input on it, and a narrower input goes on its first
-//! channels. The gains move on a 10 ms ramp, so that a turn of a knob never makes a click.
+//! here, it is any number of channels: a bus is as wide as the widest input on it, and a narrower input goes on its
+//! first channels. The gains move on a 10 millisecond ramp, so that a turn of a knob never makes a click.
 //!
-//! ```text
-//! GET  /api/premix   {mixers: {M457, M457.2}: {id, inputs: [{flow, label, sens_db, level_db, a, b, dbfs}] ×4,
-//!                    out_a, out_b, a_dbfs, b_dbfs, channels, error}, master: {a, b}: {source: mix|ext, ext, ext_label,
-//!                    level_db, dbfs, out_flow, out_label}, sens_range, level_range}
-//! POST /api/premix   {id: "M457"|"M457.2", input: 1…4, flow?, sens_db?, level_db?, a?, b?}
-//!                    {id: "M457A", ch: "a"|"b", source?: "mix"|"ext", ext?, level_db?}
-//! ```
-//! The Tap keeps the rack in premix.json next to the log.
+//! GET /api/premix gives both M457s (their four inputs, the flows and peaks of their buses), the two master channels
+//! and the ranges of the knobs: schema/premix.schema.json (types.rs). POST /api/premix changes one input of an M457 or
+//! one channel of the M457A: schema/premix-post.schema.json (body.rs). The Tap keeps the rack in premix.json next to
+//! the log.
 //!
 //! Files: this file holds the state of the rack and the flow ids. mix.rs has the gain laws. worker.rs is the audio
-//! thread. api.rs answers /api/premix. types.rs and body.rs are the typed reply and POST body (their JSON Schemas in
-//! schema/ give the XTM face its types, XTM.WBSps.ca#22). store.rs keeps premix.json. plugin.rs plugs it all into the
+//! thread. api.rs answers /api/premix (its API (application programming interface)). types.rs and body.rs are the
+//! typed reply and POST body (their JSON (JavaScript Object Notation) Schemas in schema/ give the face of the XTM
+//! (Ward-Beck XTM console) its types, XTM.WBSps.ca#22). store.rs keeps premix.json. plugin.rs plugs it all into the
 //! Tap.
 
 mod api;
@@ -38,7 +35,7 @@ mod store;
 mod worker;
 pub mod types;
 pub use api::{devices, post, status};
-pub use mix::{add_into, level_gain, sens_gain, width};
+pub use mix::{add_into, level_gain, sensitivity_gain, width};
 pub use plugin::plug;
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -47,9 +44,9 @@ use wbs_mxl::MxlFlow;
 
 /// The ids of the two pre-mixers in the rack.
 pub const MIXERS: [&str; 2] = ["M457", "M457.2"];
-/// The range of SENSITIVITY, dB. Why: the trim of the module covers 30 dB.
-pub const SENS_RANGE: [f64; 2] = [-15.0, 15.0];
-/// The range of MIXER LEVEL and MASTER LEVEL, dB. The bottom is off. Why: the module has 10 dB "in hand".
+/// The range of SENSITIVITY, decibels. Why: the trim of the module covers 30 decibels.
+pub const SENSITIVITY_RANGE: [f64; 2] = [-15.0, 15.0];
+/// The range of MIXER LEVEL and MASTER LEVEL, decibels. The bottom is off. Why: the module has 10 decibels "in hand".
 pub const LEVEL_RANGE: [f64; 2] = [-60.0, 10.0];
 
 /// Gives the flow id of bus `bus` ("a" or "b") of a pre-mixer (M457.2, a → `wbs-premix-m457-2-a`).
@@ -64,9 +61,9 @@ pub fn master_id(bus: &str) -> String {
 }
 /// Gives the six output flows of the rack. Why: an input must not take an output of the rack (a loop).
 fn own_flows() -> Vec<String> {
-    let mut v: Vec<String> = MIXERS.iter().flat_map(|m| [out_id(m, "a"), out_id(m, "b")]).collect();
-    v.extend(["a", "b"].map(master_id));
-    v
+    let mut flows: Vec<String> = MIXERS.iter().flat_map(|mixer| [out_id(mixer, "a"), out_id(mixer, "b")]).collect();
+    flows.extend(["a", "b"].map(master_id));
+    flows
 }
 
 /// One input of an M457: its flow, its label, its trim, its level, its assign switches, its peaks and its gains.
@@ -74,25 +71,34 @@ fn own_flows() -> Vec<String> {
 struct Input {
     flow: String,
     label: String,
-    sens_db: f64,
-    level_db: f64,
-    a: bool,
-    b: bool,
+    sensitivity_decibels: f64,
+    level_decibels: f64,
+    assigned_to_first_bus: bool,
+    assigned_to_second_bus: bool,
     peak: Vec<f32>,
     /// The gains now (on the ramp): onto A, onto B.
-    g: [f64; 2],
+    ramp_gains: [f64; 2],
 }
 
 impl Input {
-    /// Makes an input as the module starts: no flow, 0 dB, on bus A.
+    /// Makes an input as the module starts: no flow, 0 decibels, on bus A.
     fn new() -> Input {
-        Input { flow: String::new(), label: String::new(), sens_db: 0.0, level_db: 0.0, a: true, b: false, peak: Vec::new(), g: [0.0; 2] }
+        Input {
+            flow: String::new(),
+            label: String::new(),
+            sensitivity_decibels: 0.0,
+            level_decibels: 0.0,
+            assigned_to_first_bus: true,
+            assigned_to_second_bus: false,
+            peak: Vec::new(),
+            ramp_gains: [0.0; 2],
+        }
     }
     /// Gives the target gains onto A and B: SENSITIVITY × LEVEL where assigned, 0 elsewhere. Why: the ramp moves to
     /// these gains.
     fn target(&self) -> [f64; 2] {
-        let k = sens_gain(self.sens_db) * level_gain(self.level_db);
-        [if self.a { k } else { 0.0 }, if self.b { k } else { 0.0 }]
+        let gain = sensitivity_gain(self.sensitivity_decibels) * level_gain(self.level_decibels);
+        [if self.assigned_to_first_bus { gain } else { 0.0 }, if self.assigned_to_second_bus { gain } else { 0.0 }]
     }
 }
 
@@ -107,13 +113,13 @@ struct Mixer {
 /// One channel of the M457A master: MIX or EXTERNAL, the EXTERNAL flow and label, MASTER LEVEL, peaks and the gain
 /// now (on the ramp).
 #[derive(Clone)]
-struct Chan {
-    ext_source: bool,
-    ext: String,
-    ext_label: String,
-    level_db: f64,
+struct MasterChannelState {
+    plays_external: bool,
+    external_flow: String,
+    external_label: String,
+    level_decibels: f64,
     peak: Vec<f32>,
-    g: f64,
+    ramp_gain: f64,
 }
 
 /// The whole rack: two M457s, the two master channels and the six transmitters.
@@ -121,30 +127,37 @@ struct Chan {
 /// Why: the API, the worker and the store share this one state under one lock.
 struct Rack {
     mixers: [Mixer; 2],
-    master: [Chan; 2],
+    master: [MasterChannelState; 2],
     /// The six transmitters: M457 A, B, M457.2 A, B, MASTER A, B.
-    outs: [Option<Arc<MxlFlow>>; 6],
+    transmitters: [Option<Arc<MxlFlow>>; 6],
 }
 
 /// Gives the rack, and makes it as the modules start on the first call.
 fn rack() -> &'static Mutex<Rack> {
-    static S: OnceLock<Mutex<Rack>> = OnceLock::new();
-    S.get_or_init(|| Mutex::new(Rack::new()))
+    static RACK: OnceLock<Mutex<Rack>> = OnceLock::new();
+    RACK.get_or_init(|| Mutex::new(Rack::new()))
 }
 
 impl Rack {
-    /// Makes the rack as the modules start: no flows, every level at 0 dB, every input on bus A.
+    /// Makes the rack as the modules start: no flows, every level at 0 decibels, every input on bus A.
     ///
     /// Why: `rack()` makes the one rack from it, and the tests make their own.
     fn new() -> Rack {
         let mixer = || Mixer { inputs: std::array::from_fn(|_| Input::new()), peak: Default::default(), channels: 1, error: String::new() };
-        let chan = || Chan { ext_source: false, ext: String::new(), ext_label: String::new(), level_db: 0.0, peak: Vec::new(), g: 0.0 };
-        Rack { mixers: [mixer(), mixer()], master: [chan(), chan()], outs: Default::default() }
+        let master_channel = || MasterChannelState {
+            plays_external: false,
+            external_flow: String::new(),
+            external_label: String::new(),
+            level_decibels: 0.0,
+            peak: Vec::new(),
+            ramp_gain: 0.0,
+        };
+        Rack { mixers: [mixer(), mixer()], master: [master_channel(), master_channel()], transmitters: Default::default() }
     }
 }
 
 /// Increases on each change of a receiver. Why: the worker then opens the receivers again.
-static REV: AtomicU64 = AtomicU64::new(0);
+static RECEIVER_REVISION: AtomicU64 = AtomicU64::new(0);
 
 /// Set when `start` ran. Why: a second call must not start a second worker.
 static STARTED: OnceLock<()> = OnceLock::new();
@@ -157,7 +170,7 @@ pub fn start() {
         return;
     }
     store::restore();
-    REV.fetch_add(1, Ordering::AcqRel);
+    RECEIVER_REVISION.fetch_add(1, Ordering::AcqRel);
     std::thread::Builder::new().name("premix".into()).spawn(worker::worker).ok();
 }
 
@@ -171,16 +184,16 @@ mod tests {
         assert!((level_gain(0.0) - 1.0).abs() < 1e-12);
         assert!((20.0 * level_gain(10.0).log10() - 10.0).abs() < 1e-9, "10 dB in hand");
         assert!((20.0 * level_gain(99.0).log10() - 10.0).abs() < 1e-9, "no more than +10");
-        assert!((20.0 * sens_gain(-15.0).log10() + 15.0).abs() < 1e-9);
-        assert!((20.0 * sens_gain(40.0).log10() - 15.0).abs() < 1e-9, "the trim's 30 dB");
-        let mut i = Input::new();
-        i.sens_db = 6.0;
-        i.level_db = -6.0;
-        i.b = true;
-        let t = i.target();
-        assert!((t[0] - 1.0).abs() < 1e-9 && (t[1] - 1.0).abs() < 1e-9, "on both buses at unity");
-        i.a = false;
-        assert_eq!(i.target()[0], 0.0);
+        assert!((20.0 * sensitivity_gain(-15.0).log10() + 15.0).abs() < 1e-9);
+        assert!((20.0 * sensitivity_gain(40.0).log10() - 15.0).abs() < 1e-9, "the trim's 30 dB");
+        let mut input = Input::new();
+        input.sensitivity_decibels = 6.0;
+        input.level_decibels = -6.0;
+        input.assigned_to_second_bus = true;
+        let targets = input.target();
+        assert!((targets[0] - 1.0).abs() < 1e-9 && (targets[1] - 1.0).abs() < 1e-9, "on both buses at unity");
+        input.assigned_to_first_bus = false;
+        assert_eq!(input.target()[0], 0.0);
     }
 
     #[test]

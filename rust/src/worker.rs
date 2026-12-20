@@ -2,11 +2,11 @@
 //! The audio worker of the PRE-MIXERS rack: one thread reads the ten receivers, mixes the four buses and the two
 //! master channels, and writes the six transmitters.
 //!
-//! Why a separate file: the audio thread is one job, apart from the API and the saved state. Used by: lib.rs
-//! (`start`).
+//! Why a separate file: the audio thread is one job, apart from the API (application programming interface) and the
+//! saved state. Used by: lib.rs (`start`).
 
-use crate::mix::{add_into, level_gain, sens_gain, width};
-use crate::{master_id, out_id, rack, MIXERS, REV};
+use crate::mix::{add_into, level_gain, sensitivity_gain, width};
+use crate::{master_id, out_id, rack, MIXERS, RECEIVER_REVISION};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -15,92 +15,108 @@ use wbs_rackio::lead::Lead;
 use wbs_rackio::pace::{loud64, Pace, MIXER_REST};
 use wbs_rackio::{lock, peaks, Reader, MAX_BLOCK, MAX_CHANNELS, RING_S};
 
-/// The rate of the rack, Hz. Why: an input at another rate is reported as an error.
+/// The sample rate of the rack, hertz. Why: an input at another rate is reported as an error.
 const RATE: u32 = 48000;
-/// The time constant of the gain ramp, s. Why: a turn of a knob must never make a click.
-const RAMP_S: f64 = 0.01;
+/// The time constant of the gain ramp, seconds. Why: a turn of a knob must never make a click.
+const RAMP_SECONDS: f64 = 0.01;
 
 /// One receiver: its flow id, its reader, and the ring position read to.
-struct In {
-    src: String,
-    r: Option<Reader>,
+struct Receiver {
+    source: String,
+    reader: Option<Reader>,
     cursor: usize,
 }
 
-impl In {
-    /// Gives the samples ready to read (max. MAX_BLOCK; a receiver that falls behind skips forward). A lost flow
+impl Receiver {
+    /// Gives the samples ready to read (at most MAX_BLOCK; a receiver that falls behind skips forward). A lost flow
     /// closes the reader.
-    fn avail(&mut self) -> usize {
-        let Some(r) = &self.r else { return 0 };
-        let Some(head) = r.head() else {
-            self.r = None;
+    fn available(&mut self) -> usize {
+        let Some(reader) = &self.reader else { return 0 };
+        let Some(head) = reader.head() else {
+            self.reader = None;
             return 0;
         };
-        let len = r.len().max(1);
-        let mut a = (head + len - self.cursor) % len;
-        if a > MAX_BLOCK {
-            self.cursor = (head + len - MAX_BLOCK) % len;
-            a = MAX_BLOCK;
+        let ring_length = reader.len().max(1);
+        let mut available = (head + ring_length - self.cursor) % ring_length;
+        if available > MAX_BLOCK {
+            self.cursor = (head + ring_length - MAX_BLOCK) % ring_length;
+            available = MAX_BLOCK;
         }
-        a
+        available
     }
-    /// Lets all but the newest `n` samples go. Why: what waited in a receiver while it was not the clock is old audio.
-    fn keep(&mut self, n: usize) {
-        if let Some((h, len)) = self.r.as_ref().and_then(|r| r.head().map(|h| (h, r.len().max(1)))) {
-            self.cursor = (h + len - n.min(len)) % len;
+    /// Lets all but the newest `sample_count` samples go. Why: what waited in a receiver while it was not the clock is
+    /// old audio.
+    fn keep(&mut self, sample_count: usize) {
+        if let Some((head, ring_length)) = self.reader.as_ref().and_then(|reader| reader.head().map(|head| (head, reader.len().max(1)))) {
+            self.cursor = (head + ring_length - sample_count.min(ring_length)) % ring_length;
         }
     }
-    /// Reads `n` samples of each channel as f64, and moves the cursor on.
-    fn take(&mut self, n: usize) -> Vec<Vec<f64>> {
-        let Some(r) = &self.r else { return Vec::new() };
-        let len = r.len().max(1);
-        let c = r.read(self.cursor, n);
-        self.cursor = (self.cursor + n) % len;
-        c.into_iter().map(|ch| ch.into_iter().map(f64::from).collect()).collect()
+    /// Reads `sample_count` samples of each channel as f64, and moves the cursor on.
+    fn take(&mut self, sample_count: usize) -> Vec<Vec<f64>> {
+        let Some(reader) = &self.reader else { return Vec::new() };
+        let ring_length = reader.len().max(1);
+        let channels = reader.read(self.cursor, sample_count);
+        self.cursor = (self.cursor + sample_count) % ring_length;
+        channels.into_iter().map(|channel| channel.into_iter().map(f64::from).collect()).collect()
     }
     /// Gives the channel count of the open flow, or None.
     fn channels(&self) -> Option<usize> {
-        self.r.as_ref().map(|r| r.channels())
+        self.reader.as_ref().map(|reader| reader.channels())
     }
 }
 
 /// Gives the receivers that the rack wants: 8 inputs (M457 1-4, M457.2 1-4), then the two EXTERNALs of the master.
 fn wanted() -> Vec<String> {
-    let r = lock(rack());
-    r.mixers.iter().flat_map(|m| m.inputs.iter().map(|i| i.flow.clone())).chain(r.master.iter().map(|c| c.ext.clone())).collect()
+    let rack_state = lock(rack());
+    rack_state
+        .mixers
+        .iter()
+        .flat_map(|mixer| mixer.inputs.iter().map(|input| input.flow.clone()))
+        .chain(rack_state.master.iter().map(|channel| channel.external_flow.clone()))
+        .collect()
 }
 
-/// Gives transmitter `slot` (0-3: the buses, 4-5: the master) with `ch` channels. It makes the flow again when the
-/// width changes.
+/// Gives transmitter `slot` (0-3: the buses, 4-5: the master) with `channel_count` channels. It makes the flow again
+/// when the width changes.
 ///
 /// Why: a bus is as wide as its widest input, so the width can change at each pass.
-fn ensure_out(slot: usize, ch: usize) -> Arc<MxlFlow> {
-    let mut r = lock(rack());
-    if let Some(f) = &r.outs[slot] {
-        if f.channel_count == ch {
-            return f.clone();
+fn ensure_out(slot: usize, channel_count: usize) -> Arc<MxlFlow> {
+    let mut rack_state = lock(rack());
+    if let Some(transmitter) = &rack_state.transmitters[slot] {
+        if transmitter.channel_count == channel_count {
+            return transmitter.clone();
         }
-        wbs_mxl::unregister_flow(&f.flow_id);
-        f.close();
+        wbs_mxl::unregister_flow(&transmitter.flow_id);
+        transmitter.close();
     }
     let (id, label) = match slot {
         0..=3 => {
-            let (m, b) = (MIXERS[slot / 2], ["a", "b"][slot % 2]);
+            let (mixer, bus) = (MIXERS[slot / 2], ["a", "b"][slot % 2]);
             // The label tells what it is, not the model: PRE MIX OUT A / B (the second pre-mixer: PRE MIX 2 OUT A / B).
-            let n = if slot < 2 { String::new() } else { " 2".into() };
-            (out_id(m, b), format!("PRE MIX{n} OUT {}", b.to_uppercase()))
+            let number = if slot < 2 { String::new() } else { " 2".into() };
+            (out_id(mixer, bus), format!("PRE MIX{number} OUT {}", bus.to_uppercase()))
         }
         _ => {
-            let b = ["a", "b"][slot - 4];
-            (master_id(b), format!("M457A MASTER {}", b.to_uppercase()))
+            let bus = ["a", "b"][slot - 4];
+            (master_id(bus), format!("M457A MASTER {}", bus.to_uppercase()))
         }
     };
-    let e = engine();
-    let f = Arc::new(MxlFlow::new(&e.shm_base_dir(), &e.domain_id(), &id, &label, RATE, ch, RATE as usize * RING_S, 256, "rack"));
-    wbs_mxl::register_flow(f.clone());
-    wbs_log::info("premix", &format!("writing {id} ({ch} ch)"));
-    r.outs[slot] = Some(f.clone());
-    f
+    let media_engine = engine();
+    let transmitter = Arc::new(MxlFlow::new(
+        &media_engine.shm_base_dir(),
+        &media_engine.domain_id(),
+        &id,
+        &label,
+        RATE,
+        channel_count,
+        RATE as usize * RING_S,
+        256,
+        "rack",
+    ));
+    wbs_mxl::register_flow(transmitter.clone());
+    wbs_log::info("premix", &format!("writing {id} ({channel_count} ch)"));
+    rack_state.transmitters[slot] = Some(transmitter.clone());
+    transmitter
 }
 
 /// Gives the samples to mix now (0: wait): a receiver that gives samples in real time is the clock, else the wall clock
@@ -108,14 +124,32 @@ fn ensure_out(slot: usize, ch: usize) -> Arc<MxlFlow> {
 ///
 /// Why: the first open receiver was the clock. When it was fed by the pre-mixer's own output, the mixer waited for itself
 /// for good (Ward-Beck-Audio-Tap#52).
-fn frames(ins: &mut [In], lead: &mut Lead, now: Instant) -> usize {
-    let avail: Vec<Option<usize>> = ins.iter_mut().map(|i| if i.r.is_some() { Some(i.avail()) } else { None }).collect();
-    let was = lead.at();
-    let n = lead.frames(&avail, MAX_BLOCK, now);
-    if let Some(i) = lead.at().filter(|_| lead.at() != was) {
-        ins[i].keep(n);
+fn frames(receivers: &mut [Receiver], lead: &mut Lead, now: Instant) -> usize {
+    let available: Vec<Option<usize>> =
+        receivers.iter_mut().map(|receiver| if receiver.reader.is_some() { Some(receiver.available()) } else { None }).collect();
+    let lead_before = lead.at();
+    let frame_count = lead.frames(&available, MAX_BLOCK, now);
+    if let Some(lead_index) = lead.at().filter(|_| lead.at() != lead_before) {
+        receivers[lead_index].keep(frame_count);
     }
-    n
+    frame_count
+}
+
+/// Moves `ramp_gain` toward `target` for `frame_count` samples, one step each sample, and gives the gain of each sample.
+fn ramp(ramp_gain: &mut f64, target: f64, step: f64, frame_count: usize) -> Vec<f64> {
+    let mut gains = Vec::with_capacity(frame_count);
+    let mut gain = *ramp_gain;
+    for _ in 0..frame_count {
+        gain += (target - gain) * step;
+        gains.push(gain);
+    }
+    *ramp_gain = gain;
+    gains
+}
+
+/// Gives a block of 64-bit samples as 32-bit samples. Why: the peak meters read 32-bit samples.
+fn as_single_precision(block: &[Vec<f64>]) -> Vec<Vec<f32>> {
+    block.iter().map(|channel| channel.iter().map(|sample| *sample as f32).collect()).collect()
 }
 
 /// The loop of the rack: opens the receivers again after each change (and each second while one is missing), mixes
@@ -124,154 +158,184 @@ fn frames(ins: &mut [In], lead: &mut Lead, now: Instant) -> usize {
 /// Why: one thread for the whole rack keeps the buses and the master on the same samples. A receiver that runs
 /// in real time is the clock; with none, the wall clock is the clock (`frames`).
 pub(crate) fn worker() {
-    let mut rev = u64::MAX;
-    let mut ins: Vec<In> = Vec::new();
-    let mut tries = Instant::now() - Duration::from_secs(10);
+    let mut revision = u64::MAX;
+    let mut receivers: Vec<Receiver> = Vec::new();
+    let mut last_try = Instant::now() - Duration::from_secs(10);
     let mut lead = Lead::new(RATE, Instant::now());
-    // The pace: 2 ms (5 ms on the wall clock) while sound comes in or goes out, 20 ms once all was silent for 4 s
-    // (Ward-Beck-Audio-Tap#38). Why: with nothing routed the pre-mixer mixed silence 200 times a second.
+    // The pace: 2 milliseconds (5 milliseconds on the wall clock) while sound comes in or goes out, 20 milliseconds
+    // once all was silent for 4 seconds (Ward-Beck-Audio-Tap#38). Why: with nothing routed the pre-mixer mixed
+    // silence 200 times a second.
     let mut pace = Pace::new(Instant::now(), Duration::from_millis(2), MIXER_REST);
-    let step = 1.0 - (-1.0 / (RAMP_S * RATE as f64)).exp();
+    let step = 1.0 - (-1.0 / (RAMP_SECONDS * RATE as f64)).exp();
     loop {
-        let now_rev = REV.load(Ordering::Acquire);
-        if now_rev != rev {
-            rev = now_rev;
+        let revision_now = RECEIVER_REVISION.load(Ordering::Acquire);
+        if revision_now != revision {
+            revision = revision_now;
             pace.wake(Instant::now()); // a change by the user runs at the short pace at once
-            let want = wanted();
-            if ins.len() != want.len() {
-                ins = want.iter().map(|s| In { src: s.clone(), r: None, cursor: 0 }).collect();
+            let wanted_flows = wanted();
+            if receivers.len() != wanted_flows.len() {
+                receivers = wanted_flows.iter().map(|flow| Receiver { source: flow.clone(), reader: None, cursor: 0 }).collect();
             }
-            for (i, w) in ins.iter_mut().zip(&want) {
-                if i.src != *w {
-                    *i = In { src: w.clone(), r: None, cursor: 0 };
+            for (receiver, wanted_flow) in receivers.iter_mut().zip(&wanted_flows) {
+                if receiver.source != *wanted_flow {
+                    *receiver = Receiver { source: wanted_flow.clone(), reader: None, cursor: 0 };
                 }
             }
-            tries = Instant::now() - Duration::from_secs(10);
+            last_try = Instant::now() - Duration::from_secs(10);
         }
-        if ins.iter().any(|i| !i.src.is_empty() && i.r.is_none()) && tries.elapsed() >= Duration::from_secs(1) {
-            tries = Instant::now();
-            let mut why: [Vec<String>; 3] = Default::default();
-            for (k, i) in ins.iter_mut().enumerate() {
-                if i.src.is_empty() || i.r.is_some() {
+        if receivers.iter().any(|receiver| !receiver.source.is_empty() && receiver.reader.is_none()) && last_try.elapsed() >= Duration::from_secs(1) {
+            last_try = Instant::now();
+            let mut problems: [Vec<String>; 3] = Default::default();
+            for (receiver_index, receiver) in receivers.iter_mut().enumerate() {
+                if receiver.source.is_empty() || receiver.reader.is_some() {
                     continue;
                 }
-                let name = if k < 8 { format!("INPUT {}", k % 4 + 1) } else { format!("EXTERNAL {}", ["A", "B"][k - 8]) };
-                match Reader::open(&i.src) {
-                    Some(rd) if (1..=MAX_CHANNELS).contains(&rd.channels()) => {
-                        if rd.rate() != RATE {
-                            why[(k / 4).min(2)].push(format!("{name}: {} Hz (the bucket runs at 48 kHz)", rd.rate()));
+                let name = if receiver_index < 8 {
+                    format!("INPUT {}", receiver_index % 4 + 1)
+                } else {
+                    format!("EXTERNAL {}", ["A", "B"][receiver_index - 8])
+                };
+                let problem_group = (receiver_index / 4).min(2);
+                match Reader::open(&receiver.source) {
+                    Some(reader) if (1..=MAX_CHANNELS).contains(&reader.channels()) => {
+                        if reader.rate() != RATE {
+                            problems[problem_group].push(format!("{name}: {} Hz (the bucket runs at 48 kHz)", reader.rate()));
                         }
-                        i.cursor = rd.head().unwrap_or(0);
-                        let label = rd.label();
-                        let mut r = lock(rack());
-                        if k < 8 { r.mixers[k / 4].inputs[k % 4].label = label } else { r.master[k - 8].ext_label = label }
-                        drop(r);
-                        i.r = Some(rd);
+                        receiver.cursor = reader.head().unwrap_or(0);
+                        let label = reader.label();
+                        let mut rack_state = lock(rack());
+                        if receiver_index < 8 {
+                            rack_state.mixers[receiver_index / 4].inputs[receiver_index % 4].label = label
+                        } else {
+                            rack_state.master[receiver_index - 8].external_label = label
+                        }
+                        drop(rack_state);
+                        receiver.reader = Some(reader);
                     }
-                    Some(rd) => why[(k / 4).min(2)].push(format!("{name}: {} channels (1 … {MAX_CHANNELS})", rd.channels())),
-                    None => why[(k / 4).min(2)].push(format!("{name}: {} not found", i.src)),
+                    Some(reader) => problems[problem_group].push(format!("{name}: {} channels (1 … {MAX_CHANNELS})", reader.channels())),
+                    None => problems[problem_group].push(format!("{name}: {} not found", receiver.source)),
                 }
             }
-            let mut r = lock(rack());
-            for m in 0..2 {
-                r.mixers[m].error = why[m].join("; ");
+            let mut rack_state = lock(rack());
+            for mixer_index in 0..2 {
+                rack_state.mixers[mixer_index].error = problems[mixer_index].join("; ");
             }
-            if !why[2].is_empty() {
-                let e = why[2].join("; ");
-                r.mixers[1].error = if r.mixers[1].error.is_empty() { e } else { format!("{}; {e}", r.mixers[1].error) };
+            if !problems[2].is_empty() {
+                let master_problems = problems[2].join("; ");
+                rack_state.mixers[1].error = if rack_state.mixers[1].error.is_empty() {
+                    master_problems
+                } else {
+                    format!("{}; {master_problems}", rack_state.mixers[1].error)
+                };
             }
         }
-        let n = frames(&mut ins, &mut lead, Instant::now());
-        if n == 0 {
-            if lock(rack()).outs.iter().all(Option::is_none) {
-                for s in 0..6 {
-                    ensure_out(s, 1);
+        let frame_count = frames(&mut receivers, &mut lead, Instant::now());
+        if frame_count == 0 {
+            if lock(rack()).transmitters.iter().all(Option::is_none) {
+                for slot in 0..6 {
+                    ensure_out(slot, 1);
                 }
             }
             std::thread::sleep(if pace.resting(Instant::now()) { MIXER_REST } else { Duration::from_millis(5) });
             continue;
         }
-        let blocks: Vec<Vec<Vec<f64>>> = ins.iter_mut().map(|i| if i.r.is_some() { let a = i.avail().min(n); let mut b = i.take(a); for c in &mut b { c.resize(n, 0.0); } b } else { Vec::new() }).collect();
-        let widths: Vec<Option<usize>> = ins.iter().map(In::channels).collect();
+        let blocks: Vec<Vec<Vec<f64>>> = receivers
+            .iter_mut()
+            .map(|receiver| {
+                if receiver.reader.is_none() {
+                    return Vec::new();
+                }
+                let available = receiver.available().min(frame_count);
+                let mut block = receiver.take(available);
+                for channel in &mut block {
+                    channel.resize(frame_count, 0.0);
+                }
+                block
+            })
+            .collect();
+        let widths: Vec<Option<usize>> = receivers.iter().map(Receiver::channels).collect();
         // The widths of the buses.
-        let (bus_w, master_w) = {
-            let r = lock(rack());
-            let bw: Vec<usize> = (0..4)
-                .map(|s| {
-                    let (m, b) = (s / 2, s % 2);
-                    width((0..4).filter(|&k| { let i = &r.mixers[m].inputs[k]; if b == 0 { i.a } else { i.b } }).filter_map(|k| widths[m * 4 + k]))
+        let (bus_widths, master_widths) = {
+            let rack_state = lock(rack());
+            let bus_widths: Vec<usize> = (0..4)
+                .map(|slot| {
+                    let (mixer_index, bus_index) = (slot / 2, slot % 2);
+                    width(
+                        (0..4)
+                            .filter(|&input_index| {
+                                let input = &rack_state.mixers[mixer_index].inputs[input_index];
+                                if bus_index == 0 { input.assigned_to_first_bus } else { input.assigned_to_second_bus }
+                            })
+                            .filter_map(|input_index| widths[mixer_index * 4 + input_index]),
+                    )
                 })
                 .collect();
-            let mw: Vec<usize> = (0..2).map(|b| if r.master[b].ext_source { widths[8 + b].unwrap_or(1) } else { bw[b].max(bw[2 + b]) }).collect();
-            (bw, mw)
+            let master_widths: Vec<usize> = (0..2)
+                .map(|bus_index| {
+                    if rack_state.master[bus_index].plays_external {
+                        widths[8 + bus_index].unwrap_or(1)
+                    } else {
+                        bus_widths[bus_index].max(bus_widths[2 + bus_index])
+                    }
+                })
+                .collect();
+            (bus_widths, master_widths)
         };
-        let outs: Vec<Arc<MxlFlow>> = (0..6).map(|s| ensure_out(s, if s < 4 { bus_w[s] } else { master_w[s - 4] })).collect();
-        let mut buses: Vec<Vec<Vec<f64>>> = (0..6).map(|s| vec![vec![0.0; n]; if s < 4 { bus_w[s] } else { master_w[s - 4] }]).collect();
+        let slot_width = |slot: usize| if slot < 4 { bus_widths[slot] } else { master_widths[slot - 4] };
+        let transmitters: Vec<Arc<MxlFlow>> = (0..6).map(|slot| ensure_out(slot, slot_width(slot))).collect();
+        let mut buses: Vec<Vec<Vec<f64>>> = (0..6).map(|slot| vec![vec![0.0; frame_count]; slot_width(slot)]).collect();
         {
-            let mut r = lock(rack());
-            for m in 0..2 {
-                r.mixers[m].channels = bus_w[m * 2].max(bus_w[m * 2 + 1]);
-                for k in 0..4 {
-                    let blk = &blocks[m * 4 + k];
-                    let inp = &mut r.mixers[m].inputs[k];
-                    if blk.is_empty() {
-                        inp.peak.clear();
+            let mut rack_state = lock(rack());
+            for mixer_index in 0..2 {
+                rack_state.mixers[mixer_index].channels = bus_widths[mixer_index * 2].max(bus_widths[mixer_index * 2 + 1]);
+                for input_index in 0..4 {
+                    let block = &blocks[mixer_index * 4 + input_index];
+                    let input = &mut rack_state.mixers[mixer_index].inputs[input_index];
+                    if block.is_empty() {
+                        input.peak.clear();
                         continue;
                     }
-                    let sens = sens_gain(inp.sens_db);
-                    let pre: Vec<Vec<f32>> = blk.iter().map(|c| c.iter().map(|v| (v * sens) as f32).collect()).collect();
-                    peaks(&pre, &mut inp.peak);
-                    let t = inp.target();
-                    for b in 0..2 {
-                        let mut g = Vec::with_capacity(n);
-                        let mut x = inp.g[b];
-                        for _ in 0..n {
-                            x += (t[b] - x) * step;
-                            g.push(x);
-                        }
-                        inp.g[b] = x;
-                        if t[b] > 0.0 || x > 1e-6 {
-                            add_into(&mut buses[m * 2 + b], blk, &g);
+                    let sensitivity = sensitivity_gain(input.sensitivity_decibels);
+                    let trimmed: Vec<Vec<f32>> =
+                        block.iter().map(|channel| channel.iter().map(|sample| (sample * sensitivity) as f32).collect()).collect();
+                    peaks(&trimmed, &mut input.peak);
+                    let targets = input.target();
+                    for bus_index in 0..2 {
+                        let gains = ramp(&mut input.ramp_gains[bus_index], targets[bus_index], step, frame_count);
+                        if targets[bus_index] > 0.0 || input.ramp_gains[bus_index] > 1e-6 {
+                            add_into(&mut buses[mixer_index * 2 + bus_index], block, &gains);
                         }
                     }
                 }
             }
-            for b in 0..2 {
-                let src: Vec<Vec<f64>> = if r.master[b].ext_source {
-                    blocks[8 + b].clone()
+            for bus_index in 0..2 {
+                let source: Vec<Vec<f64>> = if rack_state.master[bus_index].plays_external {
+                    blocks[8 + bus_index].clone()
                 } else {
-                    let mut s = vec![vec![0.0; n]; master_w[b]];
-                    let ones = vec![1.0; n];
-                    add_into(&mut s, &buses[b], &ones);
-                    add_into(&mut s, &buses[2 + b], &ones);
-                    s
+                    let mut summed = vec![vec![0.0; frame_count]; master_widths[bus_index]];
+                    let ones = vec![1.0; frame_count];
+                    add_into(&mut summed, &buses[bus_index], &ones);
+                    add_into(&mut summed, &buses[2 + bus_index], &ones);
+                    summed
                 };
-                let c = &mut r.master[b];
-                let t = level_gain(c.level_db);
-                let mut g = Vec::with_capacity(n);
-                let mut x = c.g;
-                for _ in 0..n {
-                    x += (t - x) * step;
-                    g.push(x);
-                }
-                c.g = x;
-                add_into(&mut buses[4 + b], &src, &g);
+                let channel = &mut rack_state.master[bus_index];
+                let target = level_gain(channel.level_decibels);
+                let gains = ramp(&mut channel.ramp_gain, target, step, frame_count);
+                add_into(&mut buses[4 + bus_index], &source, &gains);
             }
-            for s in 0..4 {
-                let f: Vec<Vec<f32>> = buses[s].iter().map(|c| c.iter().map(|v| *v as f32).collect()).collect();
-                peaks(&f, &mut r.mixers[s / 2].peak[s % 2]);
+            for slot in 0..4 {
+                peaks(&as_single_precision(&buses[slot]), &mut rack_state.mixers[slot / 2].peak[slot % 2]);
             }
-            for b in 0..2 {
-                let f: Vec<Vec<f32>> = buses[4 + b].iter().map(|c| c.iter().map(|v| *v as f32).collect()).collect();
-                peaks(&f, &mut r.master[b].peak);
+            for bus_index in 0..2 {
+                peaks(&as_single_precision(&buses[4 + bus_index]), &mut rack_state.master[bus_index].peak);
             }
         }
-        for (f, b) in outs.iter().zip(&buses) {
-            wbs_mxl::write_planar(f, b);
+        for (transmitter, bus) in transmitters.iter().zip(&buses) {
+            wbs_mxl::write_planar(transmitter, bus);
         }
-        // On the wall clock (no receiver runs) a pass each 5 ms is enough.
-        // Sound in or out keeps the short pace; at rest one pass each 20 ms.
-        let wait = pace.after(blocks.iter().any(|b| loud64(b)) || buses.iter().any(|b| loud64(b)), Instant::now());
+        // On the wall clock (no receiver runs) a pass each 5 milliseconds is enough.
+        // Sound in or out keeps the short pace; at rest one pass each 20 milliseconds.
+        let wait = pace.after(blocks.iter().any(|block| loud64(block)) || buses.iter().any(|bus| loud64(bus)), Instant::now());
         std::thread::sleep(if wait == MIXER_REST || lead.at().is_some() { wait } else { Duration::from_millis(5) });
     }
 }
@@ -284,34 +348,37 @@ mod tests {
     /// without another input (Ward-Beck-Audio-Tap#52).
     #[test]
     fn an_input_fed_by_its_own_output_does_not_stop_the_mixer() {
-        let dir = std::env::temp_dir().join(format!("wbs-premix-loop-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("wbs-premix-loop-{}", std::process::id()));
         let flow = |id: &str| {
-            let f = Arc::new(MxlFlow::new(&dir.to_string_lossy(), "dom", id, id, 48000, 1, 480_000, 256, "rack"));
-            f.set_clock_locked(false);
-            f.birth();
-            f
+            let test_flow = Arc::new(MxlFlow::new(&folder.to_string_lossy(), "dom", id, id, 48000, 1, 480_000, 256, "rack"));
+            test_flow.set_clock_locked(false);
+            test_flow.birth();
+            test_flow
         };
-        let (out, src) = (flow("out"), flow("src"));
-        let mut ins: Vec<In> = [&out, &src].iter().map(|f| In { src: f.flow_id.clone(), r: Some(Reader::Own((*f).clone())), cursor: 0 }).collect();
-        let t0 = Instant::now();
-        let mut lead = Lead::new(48000, t0);
+        let (output, source) = (flow("out"), flow("src"));
+        let mut receivers: Vec<Receiver> = [&output, &source]
+            .iter()
+            .map(|test_flow| Receiver { source: test_flow.flow_id.clone(), reader: Some(Reader::Own((*test_flow).clone())), cursor: 0 })
+            .collect();
+        let start = Instant::now();
+        let mut lead = Lead::new(48000, start);
         let mut all = 0;
-        // 5 s in steps of 5 ms; the other input comes after the first second.
-        for k in 1..=1000u64 {
-            if k > 200 {
-                wbs_mxl::write_planar(&src, &[vec![0.5; 240]]);
+        // 5 seconds in steps of 5 milliseconds; the other input comes after the first second.
+        for step_number in 1..=1000u64 {
+            if step_number > 200 {
+                wbs_mxl::write_planar(&source, &[vec![0.5; 240]]);
             }
-            let n = frames(&mut ins, &mut lead, t0 + Duration::from_millis(5 * k));
-            for i in ins.iter_mut() {
-                let a = i.avail().min(n);
-                i.cursor = (i.cursor + a) % 480_000;
+            let frame_count = frames(&mut receivers, &mut lead, start + Duration::from_millis(5 * step_number));
+            for receiver in receivers.iter_mut() {
+                let available = receiver.available().min(frame_count);
+                receiver.cursor = (receiver.cursor + available) % 480_000;
             }
-            if n > 0 {
-                wbs_mxl::write_planar(&out, &[vec![0.0; n]]);
+            if frame_count > 0 {
+                wbs_mxl::write_planar(&output, &[vec![0.0; frame_count]]);
             }
-            all += n;
+            all += frame_count;
         }
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&folder);
         assert!(all.abs_diff(5 * 48000) < 12_000, "{all} frames in 5 s");
     }
 
@@ -319,11 +386,11 @@ mod tests {
     /// that they had a gap again and again (Ward-Beck-Audio-Tap#52).
     #[test]
     fn without_an_input_no_part_of_a_sample_is_lost() {
-        let t0 = Instant::now();
-        let mut lead = Lead::new(RATE, t0);
+        let start = Instant::now();
+        let mut lead = Lead::new(RATE, start);
         let pass = Duration::from_micros(5063);
-        let all: usize = (1..=10_000).map(|k| frames(&mut [], &mut lead, t0 + pass * k)).sum();
-        let want = (pass.as_secs_f64() * 10_000.0 * RATE as f64) as usize;
-        assert!(all.abs_diff(want) <= 1, "{all} of {want}");
+        let all: usize = (1..=10_000).map(|pass_number| frames(&mut [], &mut lead, start + pass * pass_number)).sum();
+        let wanted_frames = (pass.as_secs_f64() * 10_000.0 * RATE as f64) as usize;
+        assert!(all.abs_diff(wanted_frames) <= 1, "{all} of {wanted_frames}");
     }
 }

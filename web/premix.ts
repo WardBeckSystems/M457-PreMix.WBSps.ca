@@ -4,7 +4,7 @@
  *
  * - Two M457 4×2 pre-mixers. Each puts four inputs (SENSITIVITY, MIXER LEVEL, A / B) onto its two summing buses.
  * - The M457A master adds the buses. Each channel has MIX or EXTERNAL, and MASTER LEVEL.
- * - Each bus is N channels (the widest input on it).
+ * - Each bus is any number of channels (the widest input on it).
  *
  * The client polls ten times a second while the rack shows. A change shows at once and goes to the TAP. The next poll
  * gives the state of the TAP.
@@ -21,12 +21,13 @@ const DAEMON = tapBase();
 
 /**
  * The types of GET and POST /api/premix come from the Rust structs of the TAP (rust/src/types.rs and body.rs →
- * tools/gen-types.mjs of the XTM → api-types.ts). A field renamed in Rust then fails the type check here (#22).
+ * tools/gen-types.mjs of the XTM (Ward-Beck XTM console) → api-types.ts). A key renamed on the wire then fails the
+ * type check here (#22). The keys stay as the TAP sends them.
  */
-export type { PreIn, Mixer, MasterCh, Master, Source, PreMixPost, InputSet, MasterSet, MixerId, Bus } from './api-types';
-import type { PreIn, Mixer, MasterCh, PreMix as PreMixReply, PreMixPost } from './api-types';
+export type { PremixInput, Mixer, MasterChannel, Master, Source, PremixPost, InputSet, MasterSet, MixerId, Bus } from './api-types';
+import type { PremixInput, Mixer, MasterChannel, Premix as PremixReply, PremixPost } from './api-types';
 /** The state the faces draw from: the pre-mixers and the master of the reply. Why: the ranges are fixed in the faces. */
-export type PreMix = Pick<PreMixReply, 'mixers' | 'master'>;
+export type PremixState = Pick<PremixReply, 'mixers' | 'master'>;
 
 /** The ids of the two pre-mixers. */
 export const MIXERS = ['M457', 'M457.2'];
@@ -34,13 +35,13 @@ export const MIXERS = ['M457', 'M457.2'];
 export const OWN = ['wbs-premix-m457-a', 'wbs-premix-m457-b', 'wbs-premix-m457-2-a', 'wbs-premix-m457-2-b', 'wbs-premix-master-a', 'wbs-premix-master-b'];
 
 /** Gives an input, a pre-mixer and a master channel before the TAP answers. Why: the faces draw before the first answer. */
-const freshIn = (): PreIn => ({ flow: '', label: '', sens_db: 0, level_db: 0, a: true, b: false, dbfs: [] });
-const freshMixer = (id: string): Mixer => ({ id, inputs: [0, 1, 2, 3].map(freshIn), out_a: '', out_b: '', a_dbfs: [], b_dbfs: [], channels: 0, error: '' });
-const freshCh = (): MasterCh => ({ source: 'mix', ext: '', ext_label: '', level_db: 0, dbfs: [], out_flow: '', out_label: '' });
+const freshInput = (): PremixInput => ({ flow: '', label: '', sens_db: 0, level_db: 0, a: true, b: false, dbfs: [] });
+const freshMixer = (id: string): Mixer => ({ id, inputs: [0, 1, 2, 3].map(freshInput), out_a: '', out_b: '', a_dbfs: [], b_dbfs: [], channels: 0, error: '' });
+const freshChannel = (): MasterChannel => ({ source: 'mix', ext: '', ext_label: '', level_db: 0, dbfs: [], out_flow: '', out_label: '' });
 
 /** The poller and sender of /api/premix. Why: one client keeps one state for all the faces. */
-class PreMixClient {
-  s: PreMix = { mixers: {}, master: { a: freshCh(), b: freshCh() } };
+class PremixClient {
+  state: PremixState = { mixers: {}, master: { a: freshChannel(), b: freshChannel() } };
   online = false;
   /** Counts the answers of the TAP. The view paints the lamps again only when this changed. */
   stamp = 0;
@@ -50,22 +51,22 @@ class PreMixClient {
   private busy = false;
 
   /** Adds a listener for a change of shape. */
-  onChange(cb: () => void): void { this.listeners.add(cb); }
+  onChange(listener: () => void): void { this.listeners.add(listener); }
   /** Calls each listener. */
-  private emit(): void { this.listeners.forEach((cb) => cb()); }
-  /** Polls only while `el` shows. Why: hidden views must not load the TAP ("lazy off screen"). */
-  watch(el: Element): void { this.timer.watch(el); }
+  private emit(): void { this.listeners.forEach((listener) => listener()); }
+  /** Polls only while `element` shows. Why: hidden views must not load the TAP ("lazy off screen"). */
+  watch(element: Element): void { this.timer.watch(element); }
 
   /** Gives the pre-mixer with `id`, or a fresh one. */
-  mixer(id: string): Mixer { return this.s.mixers[id] ?? freshMixer(id); }
+  mixer(id: string): Mixer { return this.state.mixers[id] ?? freshMixer(id); }
 
   /** Gets /api/premix once. With no answer, the state goes offline. */
   private async poll(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     try {
-      const d: Partial<PreMixReply> = await (await fetch(`${DAEMON}/api/premix`, { cache: 'no-store' })).json();
-      this.s = { mixers: d.mixers ?? {}, master: d.master ?? { a: freshCh(), b: freshCh() } };
+      const reply: Partial<PremixReply> = await (await fetch(`${DAEMON}/api/premix`, { cache: 'no-store' })).json();
+      this.state = { mixers: reply.mixers ?? {}, master: reply.master ?? { a: freshChannel(), b: freshChannel() } };
       this.online = true;
       this.stamp++;
     } catch {
@@ -76,20 +77,22 @@ class PreMixClient {
       this.busy = false;
     }
     // Draw again when more than the meters changed.
-    const shape = JSON.stringify([Object.values(this.s.mixers).map((m) => [m.inputs.map((i) => [i.flow, i.label, i.sens_db, i.level_db, i.a, i.b]), m.error]),
-      (['a', 'b'] as const).map((k) => { const c = this.s.master[k]; return [c.source, c.ext, c.ext_label, c.level_db]; })]);
+    const shape = JSON.stringify([
+      Object.values(this.state.mixers).map((mixer) => [mixer.inputs.map((input) => [input.flow, input.label, input.sens_db, input.level_db, input.a, input.b]), mixer.error]),
+      (['a', 'b'] as const).map((letter) => { const channel = this.state.master[letter]; return [channel.source, channel.ext, channel.ext_label, channel.level_db]; }),
+    ]);
     if (shape !== this.shape) { this.shape = shape; this.emit(); }
   }
 
-  /** Sends a change ({id, input, …} or {id: 'M457A', ch, …}) and shows it at once. Why: each knob, key and pick of the faces goes through here. */
-  set(body: PreMixPost): void {
+  /** Sends a change (an input of an M457, or a channel of the M457A) and shows it at once. Why: each knob, key and pick of the faces goes through here. */
+  set(body: PremixPost): void {
     if (!this.online) return;
     if (body.id === 'M457A') {
-      const { id: _id, ch, ...keys } = body;
-      Object.assign(this.s.master[ch], keys);
+      const { id: _id, ch: channel, ...keys } = body;
+      Object.assign(this.state.master[channel], keys);
     } else {
       const { id, input, ...keys } = body;
-      Object.assign((this.s.mixers[id] ??= freshMixer(id)).inputs[input - 1], keys);
+      Object.assign((this.state.mixers[id] ??= freshMixer(id)).inputs[input - 1], keys);
     }
     this.stamp++;
     void fetch(`${DAEMON}/api/premix`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -99,7 +102,7 @@ class PreMixClient {
 }
 
 /** The one client of the PRE-MIX rack. Why: all faces share it. */
-export const premix = new PreMixClient();
+export const premix = new PremixClient();
 
 /**
  * The names of the buses A and B, on yellow, as the user writes them. This browser keeps them.
@@ -109,9 +112,9 @@ const BUS_KEY = 'xtm.premix.bus';
 /** The names of the buses, read from this browser at the start. */
 export const BUS_NAMES: Record<string, string> = (() => { try { return JSON.parse(localStorage.getItem(BUS_KEY) || '{}'); } catch { return {}; } })();
 /** Gives the name of a bus in upper case, or "A" / "B". Why: the M457 keys show the bus names. */
-export const busName = (ch: 'a' | 'b') => (BUS_NAMES[ch] || ch).toUpperCase();
+export const busName = (bus: 'a' | 'b') => (BUS_NAMES[bus] || bus).toUpperCase();
 /** Keeps the name of a bus in this browser. An empty name clears it. */
-export const setBusName = (ch: 'a' | 'b', v: string) => {
-  if (v) BUS_NAMES[ch] = v; else delete BUS_NAMES[ch];
+export const setBusName = (bus: 'a' | 'b', name: string) => {
+  if (name) BUS_NAMES[bus] = name; else delete BUS_NAMES[bus];
   try { localStorage.setItem(BUS_KEY, JSON.stringify(BUS_NAMES)); } catch {}
 };

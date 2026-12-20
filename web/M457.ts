@@ -4,15 +4,16 @@
  * Each channel has a concentric SENSITIVITY / MIXER LEVEL knob and the A and B assign switches (user, 2026-12-06: "4
  * plus a summing point so that's 4 modules wide"). Here each channel is one module wide. Top to bottom:
  *
- *   INPUT n       A red input selector: the source, any MXL flow (user: "each needs a red input selector source").
- *   SENSITIVITY   The trim of the preamplifier, −15 … +15 dB (the manual: a 30 dB range).
- *   MIXER LEVEL   OFF … +10 dB (the manual: normally with 10 dB "in hand").
+ *   INPUT 1 … 4   A red input selector: the source, any MXL (Media eXchange Layer) flow (user: "each needs a red input
+ *                 selector source").
+ *   SENSITIVITY   The trim of the preamplifier, −15 … +15 decibels (the manual: a 30 decibel range).
+ *   MIXER LEVEL   OFF … +10 decibels (the manual: normally with 10 decibels "in hand").
  *   signal lamp   On while the input has level.
  *   A · B         Assign the input to summing bus A, B or both.
  *
  * The two buses go to the summing point of the M457A. The TAP also transmits each bus (wbs-premix-m457-a …).
  *
- * Why a separate file: each module face has its own file. Used by: index.ts, M457A.ts (STRIP, esc, pick).
+ * Why a separate file: each module face has its own file. Used by: index.ts, M457A.ts (STRIP, escapeHtml, pick).
  */
 
 import { maskingTape, tapeStore } from '../../src/modules/masking-tape';
@@ -22,71 +23,72 @@ import { racks } from '../../src/audio/engine/racks';
 import { flowOptions } from '../../src/modules/flow-options';
 import { premix, OWN, busName, type Mixer } from './premix';
 
-/** The width of one module, mm. */
+/** The width of one module, millimetres. */
 export const STRIP = 40.64;
-/** The masking tapes below the sources of the inputs. The user can write, colour or draw on them (src/modules/masking-tape.ts of the XTM). */
+/** The masking tapes below the sources of the inputs. The user can write, colour or draw on them (src/modules/masking-tape.ts of the XTM (Ward-Beck XTM console)). */
 export const tapes = tapeStore('xtm.premix');
-/** Escapes text for HTML. */
-export const esc = (v: unknown): string => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-/** Gives a level as text: OFF at the bottom, else ±x.x dB. */
-const dB = (v: number) => (v <= -60 ? 'OFF' : `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`);
+/** Escapes text for HTML (HyperText Markup Language). */
+export const escapeHtml = (value: unknown): string =>
+  String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
+/** Gives a level as text: OFF at the bottom, else the signed decibels with one decimal. */
+const decibelsText = (level: number) => (level <= -60 ? 'OFF' : `${level > 0 ? '+' : ''}${level.toFixed(1)} dB`);
 
-/** Makes the SENSITIVITY knob of input `n`. Why: the face and the view (turn, wheel) need the same knob. */
-export const sensKnob = (n: number, cx: number): PanelKnob => ({
-  kind: 'knob', key: `s${n}`, label: `SENSITIVITY ${n}`, at: [cx, 90], d: 10, min: -15, max: 15, step: 0.5, unit: 'dB',
-  scale: [[-15, '-15'], [0, '0'], [15, '+15']], fmt: dB,
+/** Makes the SENSITIVITY knob of input `inputNumber`. Why: the face and the view (turn, wheel) need the same knob. */
+export const sensitivityKnob = (inputNumber: number, horizontalCentre: number): PanelKnob => ({
+  kind: 'knob', key: `s${inputNumber}`, label: `SENSITIVITY ${inputNumber}`, at: [horizontalCentre, 90], d: 10, min: -15, max: 15, step: 0.5, unit: 'dB',
+  scale: [[-15, '-15'], [0, '0'], [15, '+15']], fmt: decibelsText,
 });
-/** Makes the MIXER LEVEL knob of input `n`. Why: see `sensKnob`. */
-export const levelKnob = (n: number, cx: number): PanelKnob => ({
-  kind: 'knob', key: `l${n}`, label: `MIXER LEVEL ${n}`, at: [cx, 58], d: 13, min: -60, max: 10, step: 0.5, unit: 'dB',
-  scale: [[-60, 'OFF'], [-20, '-20'], [0, '0'], [10, '+10']], fmt: dB,
+/** Makes the MIXER LEVEL knob of input `inputNumber`. Why: see `sensitivityKnob`. */
+export const levelKnob = (inputNumber: number, horizontalCentre: number): PanelKnob => ({
+  kind: 'knob', key: `l${inputNumber}`, label: `MIXER LEVEL ${inputNumber}`, at: [horizontalCentre, 58], d: 13, min: -60, max: 10, step: 0.5, unit: 'dB',
+  scale: [[-60, 'OFF'], [-20, '-20'], [0, '0'], [10, '+10']], fmt: decibelsText,
 });
 
-/** Makes the parts of the module of input `n`, top to bottom. */
-const strip = (n: number, cx = STRIP / 2): PanelItem[] => {
+/** Makes the parts of the module of input `inputNumber`, top to bottom. */
+const strip = (inputNumber: number, horizontalCentre = STRIP / 2): PanelItem[] => {
   return [
-    { kind: 'text', at: [cx, 122], s: `INPUT ${n}`, size: 2.3 },
-    { kind: 'html', key: `in${n}`, at: [cx, 113], w: 34 },
+    { kind: 'text', at: [horizontalCentre, 122], s: `INPUT ${inputNumber}`, size: 2.3 },
+    { kind: 'html', key: `in${inputNumber}`, at: [horizontalCentre, 113], w: 34 },
     // A piece of masking tape below the source (user, 2026-12-07: "masking tape … after the red assignments").
-    { kind: 'html', key: `tape${n}`, at: [cx, 102], w: 34 },
-    sensKnob(n, cx), { kind: 'text', at: [cx, 77.5], s: 'SENSITIVITY', size: 2.1 },
-    levelKnob(n, cx), { kind: 'text', at: [cx, 42.5], s: 'MIXER LEVEL', size: 2.1 },
-    { kind: 'led', label: `input ${n} has level`, at: [cx, 35], colour: 'green', meter: `sig${n}` },
-    { kind: 'push', key: `a${n}`, label: `INPUT ${n} to bus A`, at: [cx - 8, 22], d: 8, colour: 'white' },
-    { kind: 'push', key: `b${n}`, label: `INPUT ${n} to bus B`, at: [cx + 8, 22], d: 8, colour: 'white' },
+    { kind: 'html', key: `tape${inputNumber}`, at: [horizontalCentre, 102], w: 34 },
+    sensitivityKnob(inputNumber, horizontalCentre), { kind: 'text', at: [horizontalCentre, 77.5], s: 'SENSITIVITY', size: 2.1 },
+    levelKnob(inputNumber, horizontalCentre), { kind: 'text', at: [horizontalCentre, 42.5], s: 'MIXER LEVEL', size: 2.1 },
+    { kind: 'led', label: `input ${inputNumber} has level`, at: [horizontalCentre, 35], colour: 'green', meter: `sig${inputNumber}` },
+    { kind: 'push', key: `a${inputNumber}`, label: `INPUT ${inputNumber} to bus A`, at: [horizontalCentre - 8, 22], d: 8, colour: 'white' },
+    { kind: 'push', key: `b${inputNumber}`, label: `INPUT ${inputNumber} to bus B`, at: [horizontalCentre + 8, 22], d: 8, colour: 'white' },
     // The names of the buses below their keys (the yellow names of the M457A: busName).
-    { kind: 'html', key: `bus_a${n}`, at: [cx - 8, 14.5], w: 18 }, { kind: 'html', key: `bus_b${n}`, at: [cx + 8, 14.5], w: 18 },
+    { kind: 'html', key: `bus_a${inputNumber}`, at: [horizontalCentre - 8, 14.5], w: 18 }, { kind: 'html', key: `bus_b${inputNumber}`, at: [horizontalCentre + 8, 14.5], w: 18 },
   ];
 };
-/** Makes the panel of input `n`. Why: each input is its own module (user, 2026-12-06: "this should be 8 modules": two M457s, four inputs each). */
-export const m457Panel = (n: number): Panel => ({ w: STRIP, top: 128, bottom: 8, items: strip(n) });
+/** Makes the panel of input `inputNumber`. Why: each input is its own module (user, 2026-12-06: "this should be 8 modules": two M457s, four inputs each). */
+export const inputPanel = (inputNumber: number): Panel => ({ w: STRIP, top: 128, bottom: 8, items: strip(inputNumber) });
 
 /** Draws a red input selector: any MXL flow but the outputs of the rack. `empty` is what the screen shows with no source (default "<name> —"). Why: the M457 inputs and the M457A EXTERNALs use it. */
-export function pick(attrs: string, cur: string, label: string, name: string, empty = `${name} —`): string {
+export function pick(attributes: string, current: string, label: string, name: string, empty = `${name} —`): string {
   // The options of the flows are made once and shared by all picks. A closed pick holds only the picked flow (XTM#65).
-  const { attr, opts } = flowOptions('premix', (f) => OWN.includes(f.id), cur);
-  const lost = cur && !racks.flows.some((f) => f.id === cur) ? `<option value="${esc(cur)}" selected>${esc(label || cur)}</option>` : '';
-  return `<select class="ir-rx-pick"${attr} ${attrs} data-dm-cols="8" data-dm-rows="2" aria-label="${esc(`${name} source`)}"${premix.online ? '' : ' disabled title="Start the Ward-Beck Audio Tap: it does the mixing"'}><option value="">${premix.online ? empty : 'no TAP'}</option>${lost}${opts}</select>`;
+  const { attr: selectAttributes, opts: optionsHtml } = flowOptions('premix', (flow) => OWN.includes(flow.id), current);
+  const lost = current && !racks.flows.some((flow) => flow.id === current) ? `<option value="${escapeHtml(current)}" selected>${escapeHtml(label || current)}</option>` : '';
+  return `<select class="ir-rx-pick"${selectAttributes} ${attributes} data-dm-cols="8" data-dm-rows="2" aria-label="${escapeHtml(`${name} source`)}"${premix.online ? '' : ' disabled title="Start the Ward-Beck Audio Tap: it does the mixing"'}><option value="">${premix.online ? empty : 'no TAP'}</option>${lost}${optionsHtml}</select>`;
 }
 
 /** Draws the four modules of M457 `id`. Why: index.ts draws two M457s. */
-export function m457Html(id: string): string {
-  const m: Mixer = premix.mixer(id);
-  const s: Record<string, number | boolean> = {};
+export function mixerModulesHtml(id: string): string {
+  const mixer: Mixer = premix.mixer(id);
+  const values: Record<string, number | boolean> = {};
   const html: Record<string, string> = {};
-  m.inputs.forEach((i, k) => {
-    const n = k + 1;
-    Object.assign(s, { [`s${n}`]: i.sens_db, [`l${n}`]: i.level_db, [`a${n}`]: i.a, [`b${n}`]: i.b });
-    html[`bus_a${n}`] = `<span class="pm-bus" data-pm-bus="a">${esc(busName('a'))}</span>`;
-    html[`bus_b${n}`] = `<span class="pm-bus" data-pm-bus="b">${esc(busName('b'))}</span>`;
-    html[`tape${n}`] = maskingTape(tapes, `${id}.${n}`, '', { cls: 'pm-tape' });
-    html[`in${n}`] = pick(`data-pm-mixer="${id}" data-pm-input="${n}"`, i.flow, i.label, `INPUT ${n}`);
+  mixer.inputs.forEach((input, inputIndex) => {
+    const inputNumber = inputIndex + 1;
+    Object.assign(values, { [`s${inputNumber}`]: input.sens_db, [`l${inputNumber}`]: input.level_db, [`a${inputNumber}`]: input.a, [`b${inputNumber}`]: input.b });
+    html[`bus_a${inputNumber}`] = `<span class="pm-bus" data-pm-bus="a">${escapeHtml(busName('a'))}</span>`;
+    html[`bus_b${inputNumber}`] = `<span class="pm-bus" data-pm-bus="b">${escapeHtml(busName('b'))}</span>`;
+    html[`tape${inputNumber}`] = maskingTape(tapes, `${id}.${inputNumber}`, '', { cls: 'pm-tape' });
+    html[`in${inputNumber}`] = pick(`data-pm-mixer="${id}" data-pm-input="${inputNumber}"`, input.flow, input.label, `INPUT ${inputNumber}`);
   });
-  const nr = id.split('.')[1];
-  return [1, 2, 3, 4].map((n) => `<div class="ir-slot pm-slot" data-rack-units="1">
-    <section class="wbs-mod ir-mod pm-mod" data-pm="${id}" aria-label="${esc(`M457${nr ? ` #${nr}` : ''} input ${n}`)}" title="${esc(m.error || `M457 4×2 Pre-Mixer (1975|8), input ${n}: onto summing buses A and B`)}">
+  const mixerNumber = id.split('.')[1];
+  return [1, 2, 3, 4].map((inputNumber) => `<div class="ir-slot pm-slot" data-rack-units="1">
+    <section class="wbs-mod ir-mod pm-mod" data-pm="${id}" aria-label="${escapeHtml(`M457${mixerNumber ? ` #${mixerNumber}` : ''} input ${inputNumber}`)}" title="${escapeHtml(mixer.error || `M457 4×2 Pre-Mixer (1975|8), input ${inputNumber}: onto summing buses A and B`)}">
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M457</span></div>
-      <div class="wbs-mod-grp ir-panel-grp${premix.online ? '' : ' ir-idle'}">${panelHtml({ id }, m457Panel(n), s, html)}</div>
-      <div class="wbs-mod-does">${m.error && n === 1 ? `<span class="pm-err">${esc(m.error)}</span>` : 'PRE-MIXER'}</div>
+      <div class="wbs-mod-grp ir-panel-grp${premix.online ? '' : ' ir-idle'}">${panelHtml({ id }, inputPanel(inputNumber), values, html)}</div>
+      <div class="wbs-mod-does">${mixer.error && inputNumber === 1 ? `<span class="pm-err">${escapeHtml(mixer.error)}</span>` : 'PRE-MIXER'}</div>
     </section></div>`).join('');
 }
