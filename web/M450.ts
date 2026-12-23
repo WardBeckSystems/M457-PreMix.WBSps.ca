@@ -54,8 +54,9 @@ export function radioModuleHtml(radioNumber: number): string {
   };
   return `<div class="ir-slot pm-slot" data-rack-units="2" style="--rack-units:2">
     <section class="wbs-mod ir-mod pm-mod rm-mod" data-pm="M450" data-rm-n="${radioNumber}" data-card="Radio Mixer" aria-label="M450 Radio Mixer" title="${escapeHtml(state.error || 'M450 Radio Mixer: two inputs, one big knob, M1 and M2 switches, a PHONE key')}">
-      <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M450 · ${radioNumber}</span></div>
+      <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M450</span></div>
       <div class="wbs-mod-grp ir-panel-grp${radio.online ? '' : ' ir-idle'}">${panelHtml({ id: `M450.${radioNumber}` }, radioPanel(), values, html)}</div>
+      <span class="rm-number" style="position:absolute;right:10px;top:22px;font:800 11px/1 ui-monospace,monospace;letter-spacing:.08em;color:var(--wbs-legend,#ea580c)" title="Radio mixer ${radioNumber} of 10">${radioNumber}</span>
       <div class="wbs-mod-does">${state.error ? `<span class="pm-err">${escapeHtml(state.error)}</span>` : 'RADIO MIXER'}</div>
     </section></div>`;
 }
