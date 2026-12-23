@@ -29,7 +29,7 @@ impl Plugin for PremixPlugin {
     fn get(&self, path: &str, _query: &str) -> Option<RouteResult> {
         match path {
             "/api/premix" => Some(Ok(json_reply(&crate::status()))),
-            "/api/radiomix" => Some(Ok(json_reply(&crate::radio::status()))),
+            "/api/radiomix" => Some(Ok(json_reply(&crate::radio::status_all()))),
             _ => None,
         }
     }

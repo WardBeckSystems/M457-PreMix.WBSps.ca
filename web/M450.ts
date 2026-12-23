@@ -45,17 +45,17 @@ export const radioPanel = (): Panel => {
 };
 
 /** Draws the module (two strips wide, one section). Why: radiomix.ts puts it in the rack. */
-export function radioModuleHtml(): string {
-  const state = radio.state;
+export function radioModuleHtml(radioNumber: number): string {
+  const state = radio.state(radioNumber);
   const values = { input: state.input === 'b' ? 1 : 0, main: state.level_db, m1: state.m1, m2: state.m2, phone: state.phone };
   const html = {
-    flow_a: pick('data-rm-flow="a"', state.flow_a, state.label_a, 'INPUT A', 'A —'),
-    flow_b: pick('data-rm-flow="b"', state.flow_b, state.label_b, 'INPUT B', 'B —'),
+    flow_a: pick(`data-rm-flow="a" data-rm-n="${radioNumber}"`, state.flow_a, state.label_a, 'INPUT A', 'A —'),
+    flow_b: pick(`data-rm-flow="b" data-rm-n="${radioNumber}"`, state.flow_b, state.label_b, 'INPUT B', 'B —'),
   };
   return `<div class="ir-slot pm-slot" data-rack-units="2" style="--rack-units:2">
-    <section class="wbs-mod ir-mod pm-mod rm-mod" data-pm="M450" data-card="Radio Mixer" aria-label="M450 Radio Mixer" title="${escapeHtml(state.error || 'M450 Radio Mixer: two inputs, one big knob, M1 and M2 switches, a PHONE key')}">
-      <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M450</span></div>
-      <div class="wbs-mod-grp ir-panel-grp${radio.online ? '' : ' ir-idle'}">${panelHtml({ id: 'M450' }, radioPanel(), values, html)}</div>
+    <section class="wbs-mod ir-mod pm-mod rm-mod" data-pm="M450" data-rm-n="${radioNumber}" data-card="Radio Mixer" aria-label="M450 Radio Mixer" title="${escapeHtml(state.error || 'M450 Radio Mixer: two inputs, one big knob, M1 and M2 switches, a PHONE key')}">
+      <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M450 · ${radioNumber}</span></div>
+      <div class="wbs-mod-grp ir-panel-grp${radio.online ? '' : ' ir-idle'}">${panelHtml({ id: `M450.${radioNumber}` }, radioPanel(), values, html)}</div>
       <div class="wbs-mod-does">${state.error ? `<span class="pm-err">${escapeHtml(state.error)}</span>` : 'RADIO MIXER'}</div>
     </section></div>`;
 }
