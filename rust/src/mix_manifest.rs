@@ -1,9 +1,9 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! What the masters M1 and M2 are made of, as far as the M457 pre-mixers and the ten M450 radio mixers know it.
+//! What the pre-mix masters A and B are made of, as far as the M457 pre-mixers and the ten M450 radio mixers know it.
 //!
 //! Why: the user, 2026-12-22: "I want to be able to see in the audio flux capacitor all the channels that make up the master M1 M2 ... so a user can
 //! pick a track and jump back to the source". Registered with `wbs_rackio::manifest` once, by `lib.rs` `start`.
-//! M1 is master A (flow wbs-premix-master-a), M2 is master B. A source is an input assigned to that bus, the master's external input, or the input that
+//! PREMIX A is master A (flow wbs-premix-master-a), PREMIX B is master B (they feed the console's channels; the console's masters are M1 and M2, faders). A source is an input assigned to that bus, the master's external input, or the input that
 //! a radio mixer has picked while its M1 or M2 switch is on. The M457 and the M450 have no pan and no delay: those stay empty.
 
 use crate::{api, radio};
@@ -20,11 +20,11 @@ fn number(object: &Value, key: &str) -> f64 {
     object.get(key).and_then(Value::as_f64).unwrap_or(0.0)
 }
 
-/// Gives the manifests of M1 and M2 from the M457 pre-mixers and the M450 radio mixers.
+/// Gives the manifests of master A and B from the M457 pre-mixers and the M450 radio mixers.
 pub(crate) fn manifests() -> Vec<MixManifest> {
     let premix = api::status();
-    let mut first = MixManifest { master: "M1".into(), flow: text(&premix["master"]["a"], "out_flow"), label: text(&premix["master"]["a"], "out_label"), sources: Vec::new() };
-    let mut second = MixManifest { master: "M2".into(), flow: text(&premix["master"]["b"], "out_flow"), label: text(&premix["master"]["b"], "out_label"), sources: Vec::new() };
+    let mut first = MixManifest { master: "PREMIX A".into(), flow: text(&premix["master"]["a"], "out_flow"), label: text(&premix["master"]["a"], "out_label"), sources: Vec::new() };
+    let mut second = MixManifest { master: "PREMIX B".into(), flow: text(&premix["master"]["b"], "out_flow"), label: text(&premix["master"]["b"], "out_label"), sources: Vec::new() };
     if let Some(mixers) = premix["mixers"].as_object() {
         for (mixer_id, mixer) in mixers {
             let owner = mixer_id.split('.').next().unwrap_or("M457").to_string();
@@ -33,9 +33,9 @@ pub(crate) fn manifests() -> Vec<MixManifest> {
                 if flow.is_empty() {
                     continue;
                 }
-                let label = match text(input, "label") {
-                    empty if empty.is_empty() => format!("{mixer_id} INPUT {}", input_index + 1),
-                    named => named,
+                let label = match text(input, "label").as_str() {
+                    "" => format!("{mixer_id} INPUT {}", input_index + 1),
+                    named => named.to_string(),
                 };
                 let source = MixSource {
                     flow, label, owner: owner.clone(), view: "premix".into(), level_decibels: number(input, "level_db"),
@@ -53,9 +53,9 @@ pub(crate) fn manifests() -> Vec<MixManifest> {
     for (side, manifest) in [("a", &mut first), ("b", &mut second)] {
         let master = &premix["master"][side];
         if text(master, "source") == "ext" && !text(master, "ext").is_empty() {
-            let label = match text(master, "ext_label") {
-                empty if empty.is_empty() => "EXTERNAL".to_string(),
-                named => named,
+            let label = match text(master, "ext_label").as_str() {
+                "" => "EXTERNAL".to_string(),
+                named => named.to_string(),
             };
             manifest.sources.push(MixSource {
                 flow: text(master, "ext"), label, owner: "M457".into(), view: "premix".into(), level_decibels: number(master, "level_db"),
