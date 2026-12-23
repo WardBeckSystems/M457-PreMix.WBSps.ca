@@ -21,16 +21,16 @@ const RATE: u32 = 48000;
 const RAMP_SECONDS: f64 = 0.01;
 
 /// One receiver: its flow id, its reader, and the ring position read to.
-struct Receiver {
-    source: String,
-    reader: Option<Reader>,
-    cursor: usize,
+pub(crate) struct Receiver {
+    pub(crate) source: String,
+    pub(crate) reader: Option<Reader>,
+    pub(crate) cursor: usize,
 }
 
 impl Receiver {
     /// Gives the samples ready to read (at most MAX_BLOCK; a receiver that falls behind skips forward). A lost flow
     /// closes the reader.
-    fn available(&mut self) -> usize {
+    pub(crate) fn available(&mut self) -> usize {
         let Some(reader) = &self.reader else { return 0 };
         let Some(head) = reader.head() else {
             self.reader = None;
@@ -46,13 +46,13 @@ impl Receiver {
     }
     /// Lets all but the newest `sample_count` samples go. Why: what waited in a receiver while it was not the clock is
     /// old audio.
-    fn keep(&mut self, sample_count: usize) {
+    pub(crate) fn keep(&mut self, sample_count: usize) {
         if let Some((head, ring_length)) = self.reader.as_ref().and_then(|reader| reader.head().map(|head| (head, reader.len().max(1)))) {
             self.cursor = (head + ring_length - sample_count.min(ring_length)) % ring_length;
         }
     }
     /// Reads `sample_count` samples of each channel as f64, and moves the cursor on.
-    fn take(&mut self, sample_count: usize) -> Vec<Vec<f64>> {
+    pub(crate) fn take(&mut self, sample_count: usize) -> Vec<Vec<f64>> {
         let Some(reader) = &self.reader else { return Vec::new() };
         let ring_length = reader.len().max(1);
         let channels = reader.read(self.cursor, sample_count);
@@ -60,7 +60,7 @@ impl Receiver {
         channels.into_iter().map(|channel| channel.into_iter().map(f64::from).collect()).collect()
     }
     /// Gives the channel count of the open flow, or None.
-    fn channels(&self) -> Option<usize> {
+    pub(crate) fn channels(&self) -> Option<usize> {
         self.reader.as_ref().map(|reader| reader.channels())
     }
 }
@@ -124,7 +124,7 @@ fn ensure_out(slot: usize, channel_count: usize) -> Arc<MxlFlow> {
 ///
 /// Why: the first open receiver was the clock. When it was fed by the pre-mixer's own output, the mixer waited for itself
 /// for good (Ward-Beck-Audio-Tap#52).
-fn frames(receivers: &mut [Receiver], lead: &mut Lead, now: Instant) -> usize {
+pub(crate) fn frames(receivers: &mut [Receiver], lead: &mut Lead, now: Instant) -> usize {
     let available: Vec<Option<usize>> =
         receivers.iter_mut().map(|receiver| if receiver.reader.is_some() { Some(receiver.available()) } else { None }).collect();
     let lead_before = lead.at();
@@ -136,7 +136,7 @@ fn frames(receivers: &mut [Receiver], lead: &mut Lead, now: Instant) -> usize {
 }
 
 /// Moves `ramp_gain` toward `target` for `frame_count` samples, one step each sample, and gives the gain of each sample.
-fn ramp(ramp_gain: &mut f64, target: f64, step: f64, frame_count: usize) -> Vec<f64> {
+pub(crate) fn ramp(ramp_gain: &mut f64, target: f64, step: f64, frame_count: usize) -> Vec<f64> {
     let mut gains = Vec::with_capacity(frame_count);
     let mut gain = *ramp_gain;
     for _ in 0..frame_count {
@@ -148,7 +148,7 @@ fn ramp(ramp_gain: &mut f64, target: f64, step: f64, frame_count: usize) -> Vec<
 }
 
 /// Gives a block of 64-bit samples as 32-bit samples. Why: the peak meters read 32-bit samples.
-fn as_single_precision(block: &[Vec<f64>]) -> Vec<Vec<f32>> {
+pub(crate) fn as_single_precision(block: &[Vec<f64>]) -> Vec<Vec<f32>> {
     block.iter().map(|channel| channel.iter().map(|sample| *sample as f32).collect()).collect()
 }
 

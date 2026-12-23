@@ -31,10 +31,14 @@ mod api_tests;
 pub mod body;
 mod mix;
 mod plugin;
+pub mod radio;
 mod store;
 mod worker;
 pub mod types;
 pub use api::{devices, post, status};
+/// The sample rate of the rack and the time of its gain ramp, for radio.rs. Why: one number for both workers.
+pub(crate) const RATE_HERTZ: u32 = 48000;
+pub(crate) const RAMP_SECONDS_SETTING: f64 = 0.01;
 pub use mix::{add_into, level_gain, sensitivity_gain, width};
 pub use plugin::plug;
 
@@ -172,6 +176,7 @@ pub fn start() {
     store::restore();
     RECEIVER_REVISION.fetch_add(1, Ordering::AcqRel);
     std::thread::Builder::new().name("premix".into()).spawn(worker::worker).ok();
+    radio::start();
 }
 
 #[cfg(test)]

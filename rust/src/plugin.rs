@@ -20,13 +20,16 @@ impl Plugin for PremixPlugin {
 
     /// The M457s and the M457A. Why: GET /api/plugins lists them.
     fn devices(&self) -> Vec<wbs_plugin::Device> {
-        crate::devices()
+        let mut devices = crate::devices();
+        devices.extend(crate::radio::devices());
+        devices
     }
 
     /// Answers GET /api/premix.
     fn get(&self, path: &str, _query: &str) -> Option<RouteResult> {
         match path {
             "/api/premix" => Some(Ok(json_reply(&crate::status()))),
+            "/api/radiomix" => Some(Ok(json_reply(&crate::radio::status()))),
             _ => None,
         }
     }
@@ -35,6 +38,7 @@ impl Plugin for PremixPlugin {
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
             "/api/premix" => Some(loads_obj(body).and_then(|object| crate::post(&object)).map(|reply| json_reply(&reply))),
+            "/api/radiomix" => Some(loads_obj(body).and_then(|object| crate::radio::post(&object)).map(|reply| json_reply(&reply))),
             _ => None,
         }
     }
@@ -43,6 +47,7 @@ impl Plugin for PremixPlugin {
 /// The application, as it declares itself (wbs_plugin::shape). Why: the pre-mixers make these flows.
 static APP: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "PREMIX", model: "M457", domain: wbs_plugin::shape::Domain::Mixers, flows: &["wbs-premix-"] };
 /// The application, as it declares itself (wbs_plugin::shape). Why: the master modules make the bucket's outputs (the longer prefix wins).
+static RADIO: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "RADIO MIXER", model: "M450", domain: wbs_plugin::shape::Domain::Mixers, flows: &["wbs-radiomix-"] };
 static MASTER: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "PREMIX MASTER", model: "M457A", domain: wbs_plugin::shape::Domain::Mixers, flows: &["wbs-premix-master-"] };
 
 /// Plugs the pre-mixers into the host, and starts them 3 seconds later.
@@ -53,6 +58,7 @@ pub fn plug() {
     wbs_plugin::path::provide(hop);
     wbs_plugin::shape::declare(&APP);
     wbs_plugin::shape::declare(&MASTER);
+    wbs_plugin::shape::declare(&RADIO);
     wbs_plugin::params::declare(params());
     // The rack receives and transmits when the MXL engine is up.
     wbs_plugin::spawn_named("premix-start", || {

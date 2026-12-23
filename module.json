@@ -1,15 +1,55 @@
 {
   "modules": [
     {
+      "model": "M450",
+      "name": "Radio Mixer",
+      "does": "TWO INPUTS, ONE BIG KNOB, M1 AND M2",
+      "view": "radiomix",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/M457-PreMix.WBSps.ca",
+        "path": "rust/src",
+        "crate": "wbs-premix"
+      },
+      "engine": {
+        "plugin": "premix",
+        "device": "M450"
+      },
+      "io": {
+        "in": "audio",
+        "out": "audio"
+      },
+      "guide": [
+        "PICK the source at INPUT A.",
+        "PICK the source at INPUT B.",
+        "PUSH the INPUT key you want.",
+        "TURN LEVEL to set the output.",
+        "PUSH M1 or M2 to send it on.",
+        "PUSH PHONE to listen first.",
+        "LISTEN in the headphones."
+      ]
+    },
+    {
       "model": "M457",
       "name": "Pre-Mixer Module",
       "does": "FOUR INPUTS ONTO BUSES A AND B",
       "view": "premix",
       "archive": "M457",
       "from": null,
-      "core": { "repo": "WardBeckSystems/M457-PreMix.WBSps.ca", "path": "rust/src", "crate": "wbs-premix" },
-      "engine": { "plugin": "premix", "device": "M457.*" },
-      "io": { "in": "audio", "out": "audio" },
+      "core": {
+        "repo": "WardBeckSystems/M457-PreMix.WBSps.ca",
+        "path": "rust/src",
+        "crate": "wbs-premix"
+      },
+      "engine": {
+        "plugin": "premix",
+        "device": "M457.*"
+      },
+      "io": {
+        "in": "audio",
+        "out": "audio"
+      },
       "guide": [
         "PICK the source at INPUT 1.",
         "TURN SENSITIVITY to line up the level.",
@@ -25,9 +65,19 @@
       "view": "premix",
       "archive": "M457A",
       "from": null,
-      "core": { "repo": "WardBeckSystems/M457-PreMix.WBSps.ca", "path": "rust/src", "crate": "wbs-premix" },
-      "engine": { "plugin": "premix", "device": "M457A" },
-      "io": { "in": "audio", "out": "audio" },
+      "core": {
+        "repo": "WardBeckSystems/M457-PreMix.WBSps.ca",
+        "path": "rust/src",
+        "crate": "wbs-premix"
+      },
+      "engine": {
+        "plugin": "premix",
+        "device": "M457A"
+      },
+      "io": {
+        "in": "audio",
+        "out": "audio"
+      },
       "guide": [
         "PUSH the key above MIX.",
         "TURN MASTER LEVEL to set the output.",
