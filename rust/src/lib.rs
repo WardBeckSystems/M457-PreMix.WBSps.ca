@@ -32,6 +32,7 @@ pub mod body;
 mod mix;
 mod plugin;
 pub mod radio;
+mod mix_manifest;
 mod store;
 mod worker;
 pub mod types;
@@ -177,6 +178,7 @@ pub fn start() {
     RECEIVER_REVISION.fetch_add(1, Ordering::AcqRel);
     std::thread::Builder::new().name("premix".into()).spawn(worker::worker).ok();
     radio::start();
+    wbs_rackio::manifest::register("premix", mix_manifest::manifests);
 }
 
 #[cfg(test)]
