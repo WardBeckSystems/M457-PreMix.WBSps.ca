@@ -19,8 +19,9 @@ import { radio } from './radio';
 
 /** The big LEVEL knob. Why: the face and the view (turn, wheel) need the same knob. */
 export const radioKnob: PanelKnob = {
-  kind: 'knob', key: 'level', label: 'LEVEL', at: [STRIP, 62], d: 46, min: -60, max: 10, step: 0.5, unit: 'dB',
-  scale: [[-60, 'OFF'], [-40, '-40'], [-20, '-20'], [-10, '-10'], [0, '0'], [10, '+10']], fmt: (level) => (level <= -60 ? 'OFF' : `${level > 0 ? '+' : ''}${level.toFixed(1)} dB`),
+  // A plain big knob (no wings: the key is not a gain word and there is no unit), its legends outside the skirt, no ticks (the legends mark the steps).
+  kind: 'knob', key: 'main', label: 'LEVEL', at: [STRIP, 62], d: 40, min: -60, max: 10, step: 0.5, scaleR: 27, ticks: 1, cap: 'black',
+  scale: [[-60, 'OFF'], [-50, '-50'], [-40, '-40'], [-30, '-30'], [-20, '-20'], [-10, '-10'], [0, '0'], [10, '+10']], fmt: (level) => (level <= -60 ? 'OFF' : `${level > 0 ? '+' : ''}${level.toFixed(1)} dB`),
 };
 
 /** The panel of the module: two strips wide. */
@@ -46,7 +47,7 @@ export const radioPanel = (): Panel => {
 /** Draws the module (two strips wide, one section). Why: radiomix.ts puts it in the rack. */
 export function radioModuleHtml(): string {
   const state = radio.state;
-  const values = { input: state.input === 'b' ? 1 : 0, level: state.level_db, m1: state.m1, m2: state.m2, phone: state.phone };
+  const values = { input: state.input === 'b' ? 1 : 0, main: state.level_db, m1: state.m1, m2: state.m2, phone: state.phone };
   const html = {
     flow_a: pick('data-rm-flow="a"', state.flow_a, state.label_a, 'INPUT A', 'A —'),
     flow_b: pick('data-rm-flow="b"', state.flow_b, state.label_b, 'INPUT B', 'B —'),
