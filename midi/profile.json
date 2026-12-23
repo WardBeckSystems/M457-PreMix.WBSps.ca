@@ -1,0 +1,139 @@
+{
+  "midi_ci_version": 2,
+  "status": "draft",
+  "profile_messages": {
+    "20": "Profile Inquiry",
+    "21": "Reply to Profile Inquiry",
+    "22": "Set Profile On",
+    "23": "Set Profile Off",
+    "24": "Profile Enabled Report",
+    "25": "Profile Disabled Report"
+  },
+  "models": [
+    "M450",
+    "M457",
+    "M457A"
+  ],
+  "names": [
+    "Radio Mixer",
+    "Pre-Mixer Module",
+    "Pre-Mixer Master Module"
+  ],
+  "devices": [
+    {
+      "plugin": "premix",
+      "bucket": "MIXERS",
+      "bucket_identifier": 7,
+      "profile_identifier": [
+        "7D",
+        "00",
+        "00",
+        "07",
+        "01"
+      ],
+      "resources": [
+        "ResourceList",
+        "DeviceInfo",
+        "State"
+      ],
+      "parameters": [
+        {
+          "path": "premix/m457-2/N/a",
+          "kind": "bool"
+        },
+        {
+          "path": "premix/m457-2/N/b",
+          "kind": "bool"
+        },
+        {
+          "path": "premix/m457-2/N/input",
+          "kind": "text"
+        },
+        {
+          "path": "premix/m457-2/N/level",
+          "kind": "number",
+          "min": -60.0,
+          "max": 10.0,
+          "step": 0.1,
+          "unit": "dB"
+        },
+        {
+          "path": "premix/m457-2/N/sens",
+          "kind": "number",
+          "min": -15.0,
+          "max": 15.0,
+          "step": 0.1,
+          "unit": "dB"
+        },
+        {
+          "path": "premix/m457/N/a",
+          "kind": "bool"
+        },
+        {
+          "path": "premix/m457/N/b",
+          "kind": "bool"
+        },
+        {
+          "path": "premix/m457/N/input",
+          "kind": "text"
+        },
+        {
+          "path": "premix/m457/N/level",
+          "kind": "number",
+          "min": -60.0,
+          "max": 10.0,
+          "step": 0.1,
+          "unit": "dB"
+        },
+        {
+          "path": "premix/m457/N/sens",
+          "kind": "number",
+          "min": -15.0,
+          "max": 15.0,
+          "step": 0.1,
+          "unit": "dB"
+        },
+        {
+          "path": "premix/master/a/ext",
+          "kind": "text"
+        },
+        {
+          "path": "premix/master/a/level",
+          "kind": "number",
+          "min": -60.0,
+          "max": 10.0,
+          "step": 0.1,
+          "unit": "dB"
+        },
+        {
+          "path": "premix/master/a/source",
+          "kind": "enum",
+          "options": [
+            "mix",
+            "ext"
+          ]
+        },
+        {
+          "path": "premix/master/b/ext",
+          "kind": "text"
+        },
+        {
+          "path": "premix/master/b/level",
+          "kind": "number",
+          "min": -60.0,
+          "max": 10.0,
+          "step": 0.1,
+          "unit": "dB"
+        },
+        {
+          "path": "premix/master/b/source",
+          "kind": "enum",
+          "options": [
+            "mix",
+            "ext"
+          ]
+        }
+      ]
+    }
+  ]
+}
