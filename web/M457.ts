@@ -66,7 +66,7 @@ export const inputPanel = (inputNumber: number): Panel => ({ w: STRIP, top: 128,
 /** Draws a red input selector: any MXL flow but the outputs of the rack. `empty` is what the screen shows with no source (default "<name> —"). Why: the M457 inputs and the M457A EXTERNALs use it. */
 export function pick(attributes: string, current: string, label: string, name: string, empty = `${name} —`): string {
   // The options of the flows are made once and shared by all picks. A closed pick holds only the picked flow (XTM#65).
-  const { attr: selectAttributes, opts: optionsHtml } = flowOptions('premix', (flow) => OWN.includes(flow.id), current);
+  const { attribute: selectAttributes, options: optionsHtml } = flowOptions('premix', (flow) => OWN.includes(flow.id), current);
   const lost = current && !racks.flows.some((flow) => flow.id === current) ? `<option value="${escapeHtml(current)}" selected>${escapeHtml(label || current)}</option>` : '';
   return `<select class="ir-rx-pick"${selectAttributes} ${attributes} data-dm-cols="8" data-dm-rows="2" aria-label="${escapeHtml(`${name} source`)}"${premix.online ? '' : ' disabled title="Start the Ward-Beck Audio Tap: it does the mixing"'}><option value="">${premix.online ? empty : 'no TAP'}</option>${lost}${optionsHtml}</select>`;
 }
