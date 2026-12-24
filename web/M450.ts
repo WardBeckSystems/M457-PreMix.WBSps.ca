@@ -20,7 +20,7 @@ import { radio } from './radio';
 /** The big LEVEL knob. Why: the face and the view (turn, wheel) need the same knob. */
 export const radioKnob: PanelKnob = {
   // A plain big knob (no wings: the key is not a gain word and there is no unit), its legends outside the skirt, no ticks (the legends mark the steps).
-  kind: 'knob', key: 'main', label: 'LEVEL', at: [STRIP, 62], d: 40, min: -60, max: 10, step: 0.5, scaleR: 27, ticks: 1, cap: 'black',
+  kind: 'knob', key: 'main', label: 'LEVEL', at: [STRIP, 62], d: 40, min: -60, max: 10, step: 0.5, scaleRadius: 27, ticks: 1, cap: 'black',
   scale: [[-60, 'OFF'], [-50, '-50'], [-40, '-40'], [-30, '-30'], [-20, '-20'], [-10, '-10'], [0, '0'], [10, '+10']], fmt: (level) => (level <= -60 ? 'OFF' : `${level > 0 ? '+' : ''}${level.toFixed(1)} dB`),
 };
 

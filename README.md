@@ -259,7 +259,7 @@ Crate [`wbs-premix`](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tre
 | `const masterKnob` | [web/M457A.ts](web/M457A.ts) | Makes the MASTER LEVEL knob of channel `channel`. |
 | `const masterPanel` | [web/M457A.ts](web/M457A.ts) | Makes the panel of channel `channel`. |
 | `masterModulesHtml()` | [web/M457A.ts](web/M457A.ts) | Draws the two modules of the M457A. |
-| `class PreMixView` | [web/index.ts](web/index.ts) | The PRE-MIX view: draws the bucket, handles the knobs, keys, picks, names and tapes, and paints the lamps and VUs. |
+| `class PremixView` | [web/index.ts](web/index.ts) | The PRE-MIX view: draws the bucket, handles the knobs, keys, picks, names and tapes, and paints the lamps and VUs. |
 | `const MIXERS` | [web/premix.ts](web/premix.ts) | The ids of the two pre-mixers. |
 | `const OWN` | [web/premix.ts](web/premix.ts) | The outputs of the bucket. |
 | `const premix` | [web/premix.ts](web/premix.ts) | The one client of the PRE-MIX bucket. |
@@ -320,7 +320,7 @@ npm install && npx vite
 - **As a face**: the XTM mounts this repo as `PreMix.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
 
   ```ts
-  mountLazy(premixStageEl, () => import('../PreMix.WBSps.ca/web'), (m, el) => new m.PreMixView(el).build());
+  mountLazy(premixStageEl, () => import('../PreMix.WBSps.ca/web'), (m, el) => new m.PremixView(el).build());
   ```
 - **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
 <!-- /made:reuse -->
@@ -343,7 +343,7 @@ node tools/module-test.mjs PreMix.WBSps.ca
 
 | File | Job |
 |---|---|
-| `web/index.ts` | The rack (`PreMixView`): draws the ten modules, handles the knobs, keys, picks, names and tapes, paints the lamps and VUs |
+| `web/index.ts` | The rack (`PremixView`): draws the ten modules, handles the knobs, keys, picks, names and tapes, paints the lamps and VUs |
 | `web/M457.ts` | The M457 face (one module for each input), and the red pick that both faces use |
 | `web/M457A.ts` | The M457A face (one module for each channel) |
 | `web/premix.ts` | The client of `/api/premix` (10 polls a second while the rack shows), and the bus names |

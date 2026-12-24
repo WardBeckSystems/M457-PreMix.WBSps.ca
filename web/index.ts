@@ -9,7 +9,7 @@
  * Why: the user asked for it (user, 2026-12-06: "in the mixer tab I would like a rack of M457 Pre-Mixer Module", "4
  * plus a summing point so that's 4 modules wide", "each needs a red input selector source").
  *
- * Used by: src/app.ts (PreMixView).
+ * Used by: src/app.ts (PremixView).
  */
 
 import { patchRack } from '../../src/modules/rack-patch';
@@ -41,7 +41,7 @@ function knobOf(id: string, key: string): { knob: PanelKnob; now: number; send: 
 }
 
 /** The PRE-MIX view: draws the rack, handles the knobs, keys, picks, names and tapes, and paints the lamps and VUs. Why: src/app.ts builds each view through one class with `build()`. */
-export class PreMixView {
+export class PremixView {
   private dragging = false;
   private stamp = -1;
   constructor(private element: HTMLElement) {}
