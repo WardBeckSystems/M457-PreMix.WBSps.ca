@@ -1,6 +1,6 @@
 # Test: PRE-MIX
 
-Two M457 4×2 pre-mixers and the M457A master.
+Two M457 4×2 pre-mixers, the M457A master and ten M450 radio mixers.
 
 ## Automated test
 
@@ -16,7 +16,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 | Check | What it checks |
 |---|---|
 | Links | Each link in the Markdown and HTML of this repo goes to a file that git tracks, and each `#anchor` goes to a heading. |
-| `cargo test -p wbs-premix` (in the checkout of the Audio Tap) | The gain laws and the targets. The width of a bus and the add onto it. The flow ids. The devices list (two M457s and the M457A). Each registry parameter reads a value, and each set body parses. |
+| `cargo test -p wbs-premix` (in the checkout of the Audio Tap) | The gain laws and the targets. The width of a bus and the add onto it. The flow ids. The devices list (two M457s and the M457A). Each registry parameter reads a value, and each set body parses. A POST to `/api/radiomix` changes the switches and refuses a wrong field. |
 | The XTM, headless, on MIXERS → PRE-MIX | Min. 3 modules. M457 and M457A show. No part is outside its module. No script error. |
 | `GET /api/premix` (only when the Tap answers on :8467) | Status 200, JSON with the keys `mixers`, `master`, `sens_range` and `level_range` |
 
@@ -33,6 +33,15 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
 4. On the M457A, push MIX or EXT for each channel and turn MASTER LEVEL. Make sure that the `wbs-premix-master-…` flow
    and the VU follow.
 5. Click the yellow name of a channel and type a name. Make sure that the A or B keys of the M457s show it.
+
+### M450 Radio Mixer
+
+The automated browser test does not open the M450 bucket. Do these steps by hand.
+
+1. Open MIXERS → RADIO MIXER. Make sure that ten modules show.
+2. Pick a source at INPUT A. Turn LEVEL. Make sure that the `wbs-radiomix-1-m1` flow follows.
+3. Push M2. Make sure that the `wbs-radiomix-1-m2` flow also has sound.
+4. Set LEVEL to OFF. Push PHONE. Make sure that the `wbs-radiomix-1-phone` flow has sound.
 
 Last test by hand: not recorded.
 

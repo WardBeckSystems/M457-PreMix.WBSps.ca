@@ -3,6 +3,7 @@
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
+| **M450 Radio Mixer** | TWO INPUTS, ONE BIG KNOB, M1 AND M2 | [#radiomix](https://xtm.wbsps.ca/#radiomix) | new module | [wbs-premix](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tree/main/rust/src) |
 | **M457 Pre-Mixer Module** | FOUR INPUTS ONTO BUSES A AND B | [#premix](https://xtm.wbsps.ca/#premix) | [M457](https://github.com/WardBeckSystems/MODULES.ROUTING.M457-Pre-Mixer-Module) | [wbs-premix](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tree/main/rust/src) |
 | **M457A Pre-Mixer Master Module** | THE MASTER LEVEL OF BUSES A AND B | [#premix](https://xtm.wbsps.ca/#premix) | [M457A](https://github.com/WardBeckSystems/MODULES.ROUTING.M457A-Pre-Mixer-Master-Module) | [wbs-premix](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
@@ -10,7 +11,10 @@
 The PRE-MIXERS bucket of the Ward-Beck XTM: two M457 Pre-Mixer modules and the M457A Pre-Mixer Master, after the
 Ward-Beck modules (1975|8). Ten modules, one bucket.
 
-- The XTM shows it under **MIXERS → PRE-MIX**.
+This repository also holds the **M450 RADIO MIXER**, a second bucket of ten modules (see
+[M450 Radio Mixer](#m450-radio-mixer)).
+
+- The XTM shows the pre-mixers under **MIXERS → PRE-MIX**, and the M450 under **MIXERS → RADIO MIXER**.
 - The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) does the mixing (crate
   `wbs-premix`, `/api/premix`).
 - The user asked for it (user, 2026-12-06: "in the mixer tab I would like a rack of M457 Pre-Mixer Module", "4 plus a
@@ -45,7 +49,17 @@ Hold the model number M457 for 0.6 s: the board opens.
 ## How to use
 
 <!-- made:use -->
-Open the XTM at [#premix](https://xtm.wbsps.ca/#premix). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
+Open the XTM at [#radiomix](https://xtm.wbsps.ca/#radiomix) and [#premix](https://xtm.wbsps.ca/#premix). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
+
+**M450 Radio Mixer**
+
+1. PICK the source at INPUT A.
+2. PICK the source at INPUT B.
+3. PUSH the INPUT key you want.
+4. TURN LEVEL to set the output.
+5. PUSH M1 or M2 to send it on.
+6. PUSH PHONE to listen first.
+7. LISTEN in the headphones.
 
 **M457 Pre-Mixer Module**
 
@@ -112,7 +126,7 @@ Control by a protocol: each line of [Parameters](#parameters) has the same path 
 <!-- made:api -->
 The Tap answers on `http://localhost:8467`. The answers below are from a Tap with no settings, cut where "…" stands. Send a body with `curl -s localhost:8467/<route> -d '<body>'`.
 
-**`GET /api/premix`**
+**`GET /api/premix`**: gives both M457s (their four inputs, the flows and peaks of their buses), the two master channels
 
 ```json
 {
@@ -210,13 +224,13 @@ All of them, with their values now: `GET /api/params`.
 Crate [`wbs-premix`](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tree/main/rust/src)
 
 <details>
-<summary>27 public items</summary>
+<summary>33 public items</summary>
 
 | Public item | What it does |
 |---|---|
 | `fn status() -> Value` | Gives the state for GET /api/premix: both M457s, the master, and the ranges. |
 | `fn devices() -> Vec<wbs_plugin::Device>` | Gives the devices of the bucket (GET /api/plugins): the two M457 pre-mixers and the M457A master. |
-| `fn post(d: &Map<String, Value>) -> Result<Value, String>` | Does one POST /api/premix: an input of an M457, or a channel of the M457A. |
+| `fn post(body: &Map<String, Value>) -> Result<Value, String>` | Does one POST /api/premix: an input of an M457, or a channel of the M457A. |
 | `enum MixerId` (`body`) | The id of an M457. |
 | `enum MasterId` (`body`) | The id of the M457A. |
 | `enum Bus` (`body`) | A channel of the M457A. |
@@ -229,6 +243,12 @@ Crate [`wbs-premix`](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tre
 | `fn width(input_channel_counts: impl Iterator<Item = usize>) -> usize` | Gives the width of a bus: the widest input on it, at least one channel, at most MAXIMUM_CHANNELS. |
 | `fn add_into(destination: &mut [Vec<f64>], source: &[Vec<f64>], gains: &[f64])` | Adds `source` × `gains` (one gain for each sample) into `destination`. |
 | `fn plug()` | Plugs the pre-mixers into the host, and starts them 3 seconds later. |
+| `const INSTANCES: usize = 10` (`radio`) | How many M450 fill the bucket. |
+| `fn output_id(instance: usize, slot: usize) -> String` (`radio`) | Gives the id of output `slot` of M450 `instance` (counted from 0). |
+| `fn status(instance: usize) -> Value` (`radio`) | Gives the state of M450 `instance` (counted from 0). |
+| `fn status_all() -> Value` (`radio`) | Applies POST /api/radiomix and gives the new state. |
+| `fn post(body: &Map<String, Value>) -> Result<Value, String>` (`radio`) | Applies POST /api/radiomix to the M450 named by `n` (1 ... |
+| `fn devices() -> Vec<wbs_plugin::Device>` (`radio`) | Gives the devices of the ten M450 for GET /api/plugins. |
 | `struct PremixInput` (`types`) | One input of an M457. |
 | `struct Mixer` (`types`) | One M457 pre-mixer. |
 | `enum Source` (`types`) | What a channel of the M457A plays. |
@@ -248,6 +268,9 @@ Crate [`wbs-premix`](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tre
 
 | Export | File | What it is |
 |---|---|---|
+| `const radioKnob` | [web/M450.ts](web/M450.ts) | The big LEVEL knob. |
+| `const radioPanel` | [web/M450.ts](web/M450.ts) | The panel of the module: two strips wide. |
+| `radioModuleHtml(radioNumber)` | [web/M450.ts](web/M450.ts) | Draws the module (two strips wide, one section). |
 | `const STRIP` | [web/M457.ts](web/M457.ts) | The width of one module, millimetres. |
 | `const tapes` | [web/M457.ts](web/M457.ts) | The masking tapes below the sources of the inputs. |
 | `const escapeHtml` | [web/M457.ts](web/M457.ts) | Escapes text for HTML (HyperText Markup Language). |
@@ -255,7 +278,7 @@ Crate [`wbs-premix`](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tre
 | `const levelKnob` | [web/M457.ts](web/M457.ts) | Makes the MIXER LEVEL knob of input `inputNumber`. |
 | `const inputPanel` | [web/M457.ts](web/M457.ts) | Makes the panel of input `inputNumber`. |
 | `pick(attributes, current, label, name, empty)` | [web/M457.ts](web/M457.ts) | Draws a red input selector: any MXL flow but the outputs of the bucket. |
-| `mixerModulesHtml(id)` | [web/M457.ts](web/M457.ts) | Draws the four modules of M457 `id`. |
+| `mixerModulesHtml(id)` | [web/M457.ts](web/M457.ts) | Draws M457 `id`: its four inputs, a narrow module each. |
 | `const masterKnob` | [web/M457A.ts](web/M457A.ts) | Makes the MASTER LEVEL knob of channel `channel`. |
 | `const masterPanel` | [web/M457A.ts](web/M457A.ts) | Makes the panel of channel `channel`. |
 | `masterModulesHtml()` | [web/M457A.ts](web/M457A.ts) | Draws the two modules of the M457A. |
@@ -266,10 +289,13 @@ Crate [`wbs-premix`](https://github.com/WardBeckSystems/M457-PreMix.WBSps.ca/tre
 | `const BUS_NAMES` | [web/premix.ts](web/premix.ts) | The names of the buses, read from this browser at the start. |
 | `const busName` | [web/premix.ts](web/premix.ts) | Gives the name of a bus in upper case, or "A" / "B". |
 | `const setBusName` | [web/premix.ts](web/premix.ts) | Keeps the name of a bus in this browser. |
+| `const RADIO_COUNT` | [web/radio.ts](web/radio.ts) | How many M450 fill the bucket. |
+| `const radio` | [web/radio.ts](web/radio.ts) | The one client of the M450. |
+| `class RadioMixView` | [web/radiomix.ts](web/radiomix.ts) | – |
 
-`data-*` handles (the code looks for them): `data-ir-key`, `data-ir-lamp`, `data-ir-mod`, `data-ir-val`, `data-ir-vu`, `data-mtape`, `data-pm`, `data-pm-bus`, `data-pm-bus-name`, `data-pm-ext`, `data-pm-input`, `data-pm-mixer`.
+`data-*` handles (the code looks for them): `data-ir-key`, `data-ir-lamp`, `data-ir-mod`, `data-ir-val`, `data-ir-vu`, `data-mtape`, `data-pm`, `data-pm-bus`, `data-pm-bus-name`, `data-pm-ext`, `data-pm-input`, `data-pm-mixer`, `data-rack-align`, `data-rm-flow`, `data-rm-n`.
 
-`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-dm-cols`, `data-dm-rows`, `data-rack-units`.
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-card`, `data-dm-cols`, `data-dm-rows`, `data-rack-units`.
 <!-- /made:hooks -->
 
 ## Build with it
@@ -320,7 +346,7 @@ npm install && npx vite
 - **As a face**: the XTM mounts this repo as `PreMix.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
 
   ```ts
-  mountLazy(premixStageEl, () => import('../PreMix.WBSps.ca/web'), (m, el) => new m.PremixView(el).build());
+  mountLazy(document.getElementById('radiomixStage'), () => import('../PreMix.WBSps.ca/web/radiomix'), (loaded, element) => new loaded.RadioMixView(element).build());
   ```
 - **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
 <!-- /made:reuse -->
@@ -339,6 +365,55 @@ node tools/module-test.mjs PreMix.WBSps.ca
 ```
 <!-- /made:test -->
 
+## M450 Radio Mixer
+
+The M450 is one channel of an early radio console. It is two modules wide. Ten M450 fill the bucket.
+
+- The user asked for it (user, 2026-12-22: "the first bucket in mixer needs to be a new module. It is very simple. It
+  is a big 2 module wide knob. It has an input switch A and B like an early radio console. It needs 2 inputs. A big
+  knob. It feeds M1 or M2 based on switches. Then there is a Phone Button").
+
+| Control | What it does |
+|---|---|
+| INPUT A, INPUT B selectors | The two flows of the module |
+| INPUT keys A, B | Pick the input that the knob works |
+| LEVEL | The big knob: OFF, then up to +10 dB |
+| M1, M2 | Put the picked input on output M1, M2 or both. A new module has M1 on |
+| PHONE | Puts the picked input, before the knob, on the PHONE output |
+
+To use it:
+
+1. Pick a source at INPUT A and at INPUT B.
+2. Push the INPUT key that you want.
+3. Push M1 or M2.
+4. Turn LEVEL.
+5. To listen first, push PHONE. Then select the PHONE flow of the module on a monitor.
+
+Module `n` (1 … 10) writes three flows: `wbs-radiomix-<n>-m1`, `wbs-radiomix-<n>-m2` and `wbs-radiomix-<n>-phone`.
+The bucket runs at 48 kHz. The Tap shows an error for an input with a different rate. The Tap keeps the ten states in
+`radiomix.json` next to its log.
+
+### API (application programming interface)
+
+```
+GET  /api/radiomix  {radios: [ten of {id, n, input: "a"|"b", level_db, level_range, m1, m2, phone, flow_a, flow_b,
+                    label_a, label_b, outputs: {m1, m2, phone}, dbfs: {input, m1, m2, phone}, error}]}
+POST /api/radiomix  {n: 1…10, input?, level_db?, m1?, m2?, phone?, flow_a?, flow_b?}
+```
+
+- Without `n`, the POST changes module 1.
+- `level_db` is −60 (OFF) to +10. The Tap limits a value outside this range.
+- A wrong field refuses the whole POST.
+- An input cannot take an output of an M450.
+- The answer of a POST is the state of all ten modules.
+
+```sh
+curl -s localhost:8467/api/radiomix -d '{"n":1,"flow_a":"wbs-flow-ref-tone","level_db":-6}'
+```
+
+The M450 has no registry parameters. Thus NMOS IS-12, Ember+, OSC (Open Sound Control) and the other protocols of the
+tree cannot set it.
+
 ## Files
 
 | File | Job |
@@ -348,15 +423,19 @@ node tools/module-test.mjs PreMix.WBSps.ca
 | `web/M457A.ts` | The M457A face (one module for each channel) |
 | `web/premix.ts` | The client of `/api/premix` (10 polls a second while the rack shows), and the bus names |
 | `web/premix.css` | The look of the rack |
+| `web/radiomix.ts` | The M450 bucket (`RadioMixView`): draws the ten modules, handles the knob, keys and picks |
+| `web/M450.ts` | The M450 face |
+| `web/radio.ts` | The client of `/api/radiomix` (10 polls a second while the bucket shows) |
 | `rust/src/lib.rs` | The crate root: the state of the rack, the flow ids, `start` |
 | `rust/src/mix.rs` | The gain laws, the width of a bus, the add onto a bus |
 | `rust/src/worker.rs` | The audio thread: reads the ten receivers, mixes, writes the six transmitters |
 | `rust/src/api.rs` | GET and POST /api/premix, and the devices list |
+| `rust/src/radio.rs` | The M450: state, `/api/radiomix`, `radiomix.json` and one audio thread for each module |
 | `rust/src/store.rs` | `premix.json`: save and restore |
 | `rust/src/plugin.rs` | Plugs the rack into the Tap: routes, devices, signal path, parameters |
 | `rust/build.rs` | Writes the endpoint catalogue of the plugin |
 | `rust/examples/use_it.rs` | The shortest use of the crate |
-| `module.json` | The cards of the two modules: their names, their guides and where their code is |
+| `module.json` | The cards of the three modules: their names, their guides and where their code is |
 | `test/module-test.json` | The view, the models, the crate and the API keys that `tools/module-test.mjs` checks |
 
 The panel parts come from the XTM's `src/modules/insert-rack.ts`. The masking tape comes from
@@ -364,6 +443,39 @@ The panel parts come from the XTM's `src/modules/insert-rack.ts`. The masking ta
 
 The repo has two clones: the XTM mounts it as `PreMix.WBSps.ca/` (for `web/`), and the Audio Tap mounts it as
 `modules/PreMix.WBSps.ca/` and builds `rust/` in its workspace (the `plugin/` contract of the Tap).
+
+## MIDI 2.0
+
+The profile is a draft: [midi/README.md](midi/README.md) and [midi/profile.json](midi/profile.json). MIDI means Musical
+Instrument Digital Interface. It has the `premix/…` parameters of the M457 and the M457A. It names the M450, but it has
+no M450 parameter.
+
+## Install
+
+This module is part of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap). You do not
+install it alone.
+
+1. Install the Tap. On Linux:
+
+   ```sh
+   curl -LO https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap/releases/latest/download/ward-beck-audio-tap-linux.tar.gz
+   tar xzf ward-beck-audio-tap-linux.tar.gz
+   cd ward-beck-audio-tap-linux
+   bash install.sh
+   ```
+
+2. Or build the Tap from source:
+
+   ```sh
+   git clone --recursive https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap && cd Ward-Beck-Audio-Tap
+   linux/run.sh       # build and run
+   linux/install.sh   # install your build as a user service
+   ```
+
+3. Make sure that the Tap answers: `curl -s localhost:8467/api/premix`.
+4. Open <https://xtm.wbsps.ca>. The face is part of the XTM.
+
+The Linux build is the proven build. The Windows and macOS builds are developer previews.
 
 ## Licence
 
