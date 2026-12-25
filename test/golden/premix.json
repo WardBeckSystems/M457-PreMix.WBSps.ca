@@ -3,25 +3,107 @@
   "modules": [
     {
       "model": "M457",
-      "keys": 9,
+      "keys": 4,
       "lit": [
-        2,
-        4,
-        6,
-        8
+        2
       ],
-      "dm": []
+      "dm": [
+        "no TAP",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]",
+        "[\"no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP   no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP\",0,0,1,\"#ff3b2f\",\"transparent\",1.25,0.3]",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]"
+      ]
     },
     {
       "model": "M457",
-      "keys": 9,
+      "keys": 4,
       "lit": [
-        2,
-        4,
-        6,
-        8
+        2
       ],
-      "dm": []
+      "dm": [
+        "no TAP",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]",
+        "[\"no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP   no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP\",0,0,1,\"#ff3b2f\",\"transparent\",1.25,0.3]",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]"
+      ]
+    },
+    {
+      "model": "M457",
+      "keys": 4,
+      "lit": [
+        2
+      ],
+      "dm": [
+        "no TAP",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]",
+        "[\"no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP   no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP\",0,0,1,\"#ff3b2f\",\"transparent\",1.25,0.3]",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]"
+      ]
+    },
+    {
+      "model": "M457",
+      "keys": 4,
+      "lit": [
+        2
+      ],
+      "dm": [
+        "no TAP",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]",
+        "[\"no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP   no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP\",0,0,1,\"#ff3b2f\",\"transparent\",1.25,0.3]",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]"
+      ]
+    },
+    {
+      "model": "M457",
+      "keys": 4,
+      "lit": [
+        2
+      ],
+      "dm": [
+        "no TAP",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]",
+        "[\"no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP   no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP\",0,0,1,\"#ff3b2f\",\"transparent\",1.25,0.3]",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]"
+      ]
+    },
+    {
+      "model": "M457",
+      "keys": 4,
+      "lit": [
+        2
+      ],
+      "dm": [
+        "no TAP",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]",
+        "[\"no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP   no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP\",0,0,1,\"#ff3b2f\",\"transparent\",1.25,0.3]",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]"
+      ]
+    },
+    {
+      "model": "M457",
+      "keys": 4,
+      "lit": [
+        2
+      ],
+      "dm": [
+        "no TAP",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]",
+        "[\"no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP   no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP\",0,0,1,\"#ff3b2f\",\"transparent\",1.25,0.3]",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]"
+      ]
+    },
+    {
+      "model": "M457",
+      "keys": 4,
+      "lit": [
+        2
+      ],
+      "dm": [
+        "no TAP",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]",
+        "[\"no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP   no TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP\",0,0,1,\"#ff3b2f\",\"transparent\",1.25,0.3]",
+        "[\"        \",0,0,1,\"#ff3b2f\",\"rgba(255, 255, 255, 0.055)\",1.25,0.3]"
+      ]
     },
     {
       "model": "M457A",
