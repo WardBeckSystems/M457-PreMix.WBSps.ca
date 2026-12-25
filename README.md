@@ -64,8 +64,8 @@ Open the XTM at [#radiomix](https://xtm.wbsps.ca/#radiomix) and [#premix](https:
 **M457 Pre-Mixer Module**
 
 1. PICK the source at INPUT 1.
-2. TURN SENSITIVITY to line up the level.
-3. TURN MIXER LEVEL to set the mix.
+2. TURN SEN to line up the level.
+3. TURN MIX to set the mix.
 4. PUSH the key above A until it lights.
 5. WATCH the green lamp light with the sound.
 
