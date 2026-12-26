@@ -1,0 +1,130 @@
+{
+ "format": 1,
+ "units": {
+  "api": {
+   "format": 1,
+   "unit": "api",
+   "status": "skipped",
+   "why": "--no-api",
+   "date": "2026-12-26T13:32:09Z",
+   "fingerprint": "3388f8a65e43988dfce03edf570ce7bc336b24632b582858808299b98d8681c3",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "82e4176549cc05e72eed781e56c4e061ff6d6ef4",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "1aa2582f991a"
+  },
+  "checks": {
+   "format": 1,
+   "unit": "checks",
+   "status": "skipped",
+   "why": "none listed",
+   "date": "2026-12-26T13:32:09Z",
+   "fingerprint": "3388f8a65e43988dfce03edf570ce7bc336b24632b582858808299b98d8681c3",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "82e4176549cc05e72eed781e56c4e061ff6d6ef4",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "1aa2582f991a"
+  },
+  "golden": {
+   "format": 1,
+   "unit": "golden",
+   "status": "pass",
+   "why": "1 view(s) as stored",
+   "date": "2026-12-26T13:32:09Z",
+   "fingerprint": "3388f8a65e43988dfce03edf570ce7bc336b24632b582858808299b98d8681c3",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "82e4176549cc05e72eed781e56c4e061ff6d6ef4",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "1aa2582f991a"
+  },
+  "links": {
+   "format": 1,
+   "unit": "links",
+   "status": "pass",
+   "why": "3 pages, 30 links, external skipped",
+   "date": "2026-12-26T13:32:09Z",
+   "fingerprint": "3388f8a65e43988dfce03edf570ce7bc336b24632b582858808299b98d8681c3",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "82e4176549cc05e72eed781e56c4e061ff6d6ef4",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "1aa2582f991a"
+  },
+  "rust": {
+   "format": 1,
+   "unit": "rust",
+   "status": "skipped",
+   "why": "--no-rust",
+   "date": "2026-12-26T13:32:09Z",
+   "fingerprint": "3388f8a65e43988dfce03edf570ce7bc336b24632b582858808299b98d8681c3",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "82e4176549cc05e72eed781e56c4e061ff6d6ef4",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "1aa2582f991a"
+  }
+ },
+ "sets": {
+  "1aa2582f991a": [
+   "PreMix.WBSps.ca/.github/workflows/links.yml",
+   "PreMix.WBSps.ca/LICENSE",
+   "PreMix.WBSps.ca/NOTICE",
+   "PreMix.WBSps.ca/README.md",
+   "PreMix.WBSps.ca/TEST.md",
+   "PreMix.WBSps.ca/docs/bucket.png",
+   "PreMix.WBSps.ca/docs/front-m457a.png",
+   "PreMix.WBSps.ca/docs/front.png",
+   "PreMix.WBSps.ca/docs/pcb.png",
+   "PreMix.WBSps.ca/midi/README.md",
+   "PreMix.WBSps.ca/midi/profile.json",
+   "PreMix.WBSps.ca/module-interface.json",
+   "PreMix.WBSps.ca/module.json",
+   "PreMix.WBSps.ca/rust/Cargo.toml",
+   "PreMix.WBSps.ca/rust/build.rs",
+   "PreMix.WBSps.ca/rust/examples/use_it.rs",
+   "PreMix.WBSps.ca/rust/schema/premix-post.schema.json",
+   "PreMix.WBSps.ca/rust/schema/premix.schema.json",
+   "PreMix.WBSps.ca/rust/src/api.rs",
+   "PreMix.WBSps.ca/rust/src/api_tests.rs",
+   "PreMix.WBSps.ca/rust/src/body.rs",
+   "PreMix.WBSps.ca/rust/src/lib.rs",
+   "PreMix.WBSps.ca/rust/src/mix.rs",
+   "PreMix.WBSps.ca/rust/src/mix_manifest.rs",
+   "PreMix.WBSps.ca/rust/src/plugin.rs",
+   "PreMix.WBSps.ca/rust/src/radio.rs",
+   "PreMix.WBSps.ca/rust/src/store.rs",
+   "PreMix.WBSps.ca/rust/src/types.rs",
+   "PreMix.WBSps.ca/rust/src/worker.rs",
+   "PreMix.WBSps.ca/test/golden/premix.json",
+   "PreMix.WBSps.ca/test/module-test.json",
+   "PreMix.WBSps.ca/test/run.mjs",
+   "PreMix.WBSps.ca/web/M450.ts",
+   "PreMix.WBSps.ca/web/M457.ts",
+   "PreMix.WBSps.ca/web/M457A.ts",
+   "PreMix.WBSps.ca/web/api-types.ts",
+   "PreMix.WBSps.ca/web/index.ts",
+   "PreMix.WBSps.ca/web/premix.css",
+   "PreMix.WBSps.ca/web/premix.ts",
+   "PreMix.WBSps.ca/web/radio.ts",
+   "PreMix.WBSps.ca/web/radiomix.ts"
+  ]
+ }
+}
