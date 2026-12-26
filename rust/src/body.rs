@@ -9,7 +9,7 @@
 //! `#[serde(rename)]`.
 //!
 //! `parse` reads a body as loosely as `post` read it before: the A / B switches take any value
-//! (`wbs_pyshim::truthy`: the parameters of IS-07, IS-12 and LOGIC send 1 / 0 and "on"), a number is clamped to its
+//! (`wbs_values::is_switched_on`: the parameters of IS-07, IS-12 and LOGIC send 1 / 0 and "on"), a number is clamped to its
 //! range, and the error texts are the same. The test `typed_bodies_parse_back` sends each typed body through `parse`,
 //! so a key of the schema that `parse` does not read fails it.
 //!
@@ -158,7 +158,7 @@ pub fn parse(body: &Map<String, Value>) -> Result<PremixPost, String> {
         flow: flow(body, "flow", id)?,
         sensitivity_decibels: number(body, "sens_db", SENSITIVITY_RANGE)?,
         level_decibels: number(body, "level_db", LEVEL_RANGE)?,
-        assigned_to_first_bus: body.get("a").map(wbs_pyshim::truthy),
-        assigned_to_second_bus: body.get("b").map(wbs_pyshim::truthy),
+        assigned_to_first_bus: body.get("a").map(wbs_values::is_switched_on),
+        assigned_to_second_bus: body.get("b").map(wbs_values::is_switched_on),
     }))
 }
