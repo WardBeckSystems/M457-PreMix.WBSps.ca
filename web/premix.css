@@ -5,3 +5,4 @@
    sticky east west"; the shared rule: css/components/dot-name.css) */
 .pm-bus-name { display: block; cursor: pointer; }
 .pm-tape { height: calc(var(--u, 4px) * 7); font-size: calc(var(--u, 4px) * 2.7); line-height: 1; } /* the tape itself: the XTM's masking-tape.css */
+.pm-mod [data-pm-open], .pm-face { cursor: pointer; }

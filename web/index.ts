@@ -20,7 +20,7 @@ import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
 import { premix, MIXERS, busName, setBusName, BUS_NAMES, type Bus, type MixerId } from './premix';
 import { setDotName } from '../../src/views/xtm/lib/dot-name';
 import { openDotKeyboard } from '../../src/views/xtm/lib/dot-keyboard';
-import { mixerModulesHtml, sensitivityKnob, levelKnob, tapes } from './M457';
+import { mixerModulesHtml, sensitivityKnob, levelKnob, tapes, openMixers } from './M457';
 import { editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { masterModulesHtml, masterKnob } from './M457A';
 
@@ -76,7 +76,12 @@ export class PremixView {
         });
         return;
       }
-      const button = (clickEvent.target as HTMLElement).closest<HTMLElement>('button[data-ir-mod]');
+      // A push of the module itself (its top, or the plate of a closed one) opens it to its four inputs, and closes it.
+      const target = clickEvent.target as HTMLElement;
+      const pushed = target.closest<HTMLElement>('[data-pm-open]')?.dataset.pmOpen
+        ?? (target.closest('button, select, .ir-knob') ? undefined : target.closest<HTMLElement>('.pm-face')?.dataset.pm);
+      if (pushed) { if (!openMixers.delete(pushed)) openMixers.add(pushed); this.render(); return; }
+      const button = target.closest<HTMLElement>('button[data-ir-mod]');
       if (!button || !premix.online) return;
       const id = button.dataset.irMod!, key = button.dataset.irKey!;
       const assignMatch = /^([ab])(\d)$/.exec(key), sourceMatch = /^src_([ab])$/.exec(key);
@@ -85,6 +90,10 @@ export class PremixView {
         premix.set({ id: id as MixerId, input: inputNumber, [assignMatch[1]]: !input[assignMatch[1] as Bus] });
       } else if (sourceMatch) premix.set({ id: 'M457A', ch: sourceMatch[1] as Bus, source: button.dataset.irVal === '1' ? 'ext' : 'mix' });
       this.render();
+    });
+    this.element.addEventListener('keydown', (keyboardEvent) => {
+      const top = (keyboardEvent.target as HTMLElement).closest<HTMLElement>('[data-pm-open]');
+      if (top && (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ')) { keyboardEvent.preventDefault(); top.click(); }
     });
     this.element.addEventListener('pointerdown', (pointerEvent) => this.drag(pointerEvent));
     this.element.addEventListener('wheel', (wheelEvent) => this.wheel(wheelEvent), { passive: false });
