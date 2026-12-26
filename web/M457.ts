@@ -13,7 +13,7 @@
  *
  * The two buses go to the summing point of the M457A. The TAP also transmits each bus (wbs-premix-m457-a …).
  *
- * Why a separate file: each module face has its own file. Used by: index.ts, M457A.ts (STRIP, escapeHtml, pick).
+ * Why a separate file: each module face has its own file. Used by: index.ts, M457A.ts (STRIP, pick).
  */
 
 import { maskingTape, tapeStore } from '../../src/modules/masking-tape';
@@ -22,14 +22,12 @@ import { panelHtml } from '../../src/modules/insert-rack';
 import { racks } from '../../src/audio/engine/racks';
 import { flowOptions } from '../../src/modules/flow-options';
 import { premix, OWN, busName, type Mixer } from './premix';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The width of one module, millimetres. */
 export const STRIP = 40.64;
 /** The masking tapes below the sources of the inputs. The user can write, colour or draw on them (src/modules/masking-tape.ts of the XTM (Ward-Beck XTM console)). */
 export const tapes = tapeStore('xtm.premix');
-/** Escapes text for HTML (HyperText Markup Language). */
-export const escapeHtml = (value: unknown): string =>
-  String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 /** Gives a level as text: OFF at the bottom, else the signed decibels with one decimal. */
 const decibelsText = (level: number) => (level <= -60 ? 'OFF' : `${level > 0 ? '+' : ''}${level.toFixed(1)} dB`);
 
@@ -71,8 +69,8 @@ export const inputPanel = (inputNumber: number, channel = inputNumber): Panel =>
 export function pick(attributes: string, current: string, label: string, name: string, empty = `${name} —`): string {
   // The options of the flows are made once and shared by all picks. A closed pick holds only the picked flow (XTM#65).
   const { attribute: selectAttributes, options: optionsHtml } = flowOptions('premix', (flow) => OWN.includes(flow.id), current);
-  const lost = current && !racks.flows.some((flow) => flow.id === current) ? `<option value="${escapeHtml(current)}" selected>${escapeHtml(label || current)}</option>` : '';
-  return `<select class="ir-rx-pick"${selectAttributes} ${attributes} data-dm-cols="8" data-dm-rows="2" aria-label="${escapeHtml(`${name} source`)}"${premix.online ? '' : ' disabled title="Start the Ward-Beck Audio Tap: it does the mixing"'}><option value="">${premix.online ? empty : 'no TAP'}</option>${lost}${optionsHtml}</select>`;
+  const lost = current && !racks.flows.some((flow) => flow.id === current) ? `<option value="${escapeMarkup(current)}" selected>${escapeMarkup(label || current)}</option>` : '';
+  return `<select class="ir-rx-pick"${selectAttributes} ${attributes} data-dm-cols="8" data-dm-rows="2" aria-label="${escapeMarkup(`${name} source`)}"${premix.online ? '' : ' disabled title="Start the Ward-Beck Audio Tap: it does the mixing"'}><option value="">${premix.online ? empty : 'no TAP'}</option>${lost}${optionsHtml}</select>`;
 }
 
 /** Draws M457 `id`: its four inputs, a narrow module each. Why: index.ts draws two M457s, eight strips. */
@@ -83,16 +81,16 @@ export function mixerModulesHtml(id: string): string {
   mixer.inputs.forEach((input, inputIndex) => {
     const inputNumber = inputIndex + 1;
     Object.assign(values, { [`s${inputNumber}`]: input.sens_db, [`l${inputNumber}`]: input.level_db, [`a${inputNumber}`]: input.a, [`b${inputNumber}`]: input.b });
-    html[`bus_a${inputNumber}`] = `<span class="pm-bus" data-pm-bus="a">${escapeHtml(busName('a'))}</span>`;
-    html[`bus_b${inputNumber}`] = `<span class="pm-bus" data-pm-bus="b">${escapeHtml(busName('b'))}</span>`;
+    html[`bus_a${inputNumber}`] = `<span class="pm-bus" data-pm-bus="a">${escapeMarkup(busName('a'))}</span>`;
+    html[`bus_b${inputNumber}`] = `<span class="pm-bus" data-pm-bus="b">${escapeMarkup(busName('b'))}</span>`;
     html[`tape${inputNumber}`] = maskingTape(tapes, `${id}.${inputNumber}`, '', { cls: 'pm-tape' });
     html[`in${inputNumber}`] = pick(`data-pm-mixer="${id}" data-pm-input="${inputNumber}"`, input.flow, input.label, `INPUT ${inputNumber}`);
   });
   const mixerNumber = id.split('.')[1], first = mixerNumber ? (Number(mixerNumber) - 1) * 4 : 0;
   return [1, 2, 3, 4].map((inputNumber) => `<div class="ir-slot pm-slot" data-rack-units="1">
-    <section class="wbs-mod ir-mod pm-mod" data-pm="${id}" aria-label="${escapeHtml(`M457 channel ${first + inputNumber}`)}" title="${escapeHtml(mixer.error || `M457 4×2 Pre-Mixer (1975|8), channel ${first + inputNumber}: onto summing buses A and B`)}">
+    <section class="wbs-mod ir-mod pm-mod" data-pm="${id}" aria-label="${escapeMarkup(`M457 channel ${first + inputNumber}`)}" title="${escapeMarkup(mixer.error || `M457 4×2 Pre-Mixer (1975|8), channel ${first + inputNumber}: onto summing buses A and B`)}">
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M457</span></div>
       <div class="wbs-mod-grp ir-panel-grp${premix.online ? '' : ' ir-idle'}">${panelHtml({ id }, inputPanel(inputNumber, first + inputNumber), values, html)}</div>
-      <div class="wbs-mod-does">${mixer.error && inputNumber === 1 ? `<span class="pm-err">${escapeHtml(mixer.error)}</span>` : 'PRE-MIXER'}</div>
+      <div class="wbs-mod-does">${mixer.error && inputNumber === 1 ? `<span class="pm-err">${escapeMarkup(mixer.error)}</span>` : 'PRE-MIXER'}</div>
     </section></div>`).join('');
 }

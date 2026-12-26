@@ -14,8 +14,9 @@
 
 import type { Panel, PanelItem, PanelKnob } from '../../src/modules/insert-rack';
 import { panelHtml } from '../../src/modules/insert-rack';
-import { STRIP, escapeHtml, pick } from './M457';
+import { STRIP, pick } from './M457';
 import { radio } from './radio';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The big LEVEL knob. Why: the face and the view (turn, wheel) need the same knob. */
 export const radioKnob: PanelKnob = {
@@ -53,10 +54,10 @@ export function radioModuleHtml(radioNumber: number): string {
     flow_b: pick(`data-rm-flow="b" data-rm-n="${radioNumber}"`, state.flow_b, state.label_b, 'INPUT B', 'B —'),
   };
   return `<div class="ir-slot pm-slot" data-rack-units="2" style="--rack-units:2">
-    <section class="wbs-mod ir-mod pm-mod rm-mod" data-pm="M450" data-rm-n="${radioNumber}" data-card="Radio Mixer" aria-label="M450 Radio Mixer" title="${escapeHtml(state.error || 'M450 Radio Mixer: two inputs, one big knob, M1 and M2 switches, a PHONE key')}">
+    <section class="wbs-mod ir-mod pm-mod rm-mod" data-pm="M450" data-rm-n="${radioNumber}" data-card="Radio Mixer" aria-label="M450 Radio Mixer" title="${escapeMarkup(state.error || 'M450 Radio Mixer: two inputs, one big knob, M1 and M2 switches, a PHONE key')}">
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M450</span></div>
       <div class="wbs-mod-grp ir-panel-grp${radio.online ? '' : ' ir-idle'}">${panelHtml({ id: `M450.${radioNumber}` }, radioPanel(), values, html)}</div>
       <span class="rm-number" style="position:absolute;right:10px;top:22px;font:800 11px/1 ui-monospace,monospace;letter-spacing:.08em;color:var(--wbs-legend,#ea580c)" title="Radio mixer ${radioNumber} of 10">${radioNumber}</span>
-      <div class="wbs-mod-does">${state.error ? `<span class="pm-err">${escapeHtml(state.error)}</span>` : 'RADIO MIXER'}</div>
+      <div class="wbs-mod-does">${state.error ? `<span class="pm-err">${escapeMarkup(state.error)}</span>` : 'RADIO MIXER'}</div>
     </section></div>`;
 }

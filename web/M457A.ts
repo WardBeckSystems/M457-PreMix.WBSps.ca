@@ -12,7 +12,7 @@
 import type { Panel, PanelItem, PanelKnob } from '../../src/modules/insert-rack';
 import { panelHtml, vuSize } from '../../src/modules/insert-rack';
 import { premix } from './premix';
-import { STRIP, escapeHtml, pick } from './M457';
+import { STRIP, pick } from './M457';
 
 /** Makes the MASTER LEVEL knob of channel `channel`. Why: the face and the view (turn, wheel) need the same knob. */
 export const masterKnob = (channel: 'a' | 'b', horizontalCentre: number): PanelKnob => ({
