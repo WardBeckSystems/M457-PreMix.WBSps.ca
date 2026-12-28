@@ -1,0 +1,301 @@
+{
+ "format": 1,
+ "devices": [
+  {
+   "device": "M450",
+   "title": "Radio Mixer (ten in the rack)",
+   "plugin": "premix",
+   "source": [
+    "rust/src/radio.rs",
+    "rust/src/mix.rs"
+   ],
+   "blocks": [
+    {
+     "id": "inputs",
+     "label": "INPUT A / B",
+     "role": "input",
+     "does": "Two flows"
+    },
+    {
+     "id": "select",
+     "label": "INPUT KEYS",
+     "role": "switch",
+     "does": "One of the two inputs is heard; no cross-fade"
+    },
+    {
+     "id": "input_meter",
+     "label": "INPUT METER",
+     "role": "meter",
+     "does": "Peak of the picked input"
+    },
+    {
+     "id": "level",
+     "label": "LEVEL",
+     "role": "gain",
+     "does": "-60 (off) to +10 dB to M1 and M2; gain ramp with a 10 ms time constant"
+    },
+    {
+     "id": "keys",
+     "label": "M1 / M2 KEYS",
+     "role": "mute",
+     "does": "Each output on or off, through the same ramp"
+    },
+    {
+     "id": "phone",
+     "label": "PHONE KEY",
+     "role": "switch",
+     "does": "Picked input at unity, before LEVEL"
+    },
+    {
+     "id": "meters",
+     "label": "OUTPUT METERS",
+     "role": "meter",
+     "does": "Peak of M1, M2 and PHONE"
+    },
+    {
+     "id": "master_outputs",
+     "label": "M1 / M2 OUT",
+     "role": "output",
+     "does": "Two flows"
+    },
+    {
+     "id": "phone_output",
+     "label": "PHONE OUT",
+     "role": "output",
+     "does": "One flow"
+    }
+   ],
+   "connections": [
+    [
+     "inputs",
+     "select"
+    ],
+    [
+     "select",
+     "level"
+    ],
+    [
+     "level",
+     "keys"
+    ],
+    [
+     "keys",
+     "master_outputs"
+    ],
+    [
+     "select",
+     "input_meter"
+    ],
+    [
+     "select",
+     "phone"
+    ],
+    [
+     "phone",
+     "phone_output"
+    ],
+    [
+     "keys",
+     "meters"
+    ],
+    [
+     "phone",
+     "meters"
+    ]
+   ]
+  },
+  {
+   "device": "M457",
+   "title": "Pre-Mixer Module (two in the rack)",
+   "plugin": "premix",
+   "source": [
+    "rust/src/worker.rs",
+    "rust/src/mix.rs",
+    "rust/src/lib.rs"
+   ],
+   "blocks": [
+    {
+     "id": "input",
+     "label": "INPUTS 1-4",
+     "role": "input",
+     "does": "Four flows per module, at the width of each flow",
+     "parameters": [
+      "premix/m457/N/input",
+      "premix/m457-2/N/input"
+     ]
+    },
+    {
+     "id": "sense",
+     "label": "SENSITIVITY",
+     "role": "gain",
+     "does": "Trim -15 to +15 dB; one ramped gain together with MIX",
+     "parameters": [
+      "premix/m457/N/sens",
+      "premix/m457-2/N/sens"
+     ]
+    },
+    {
+     "id": "input_meter",
+     "label": "INPUT METER",
+     "role": "meter",
+     "does": "Peak after SENSITIVITY, before MIX"
+    },
+    {
+     "id": "level",
+     "label": "MIX LEVEL",
+     "role": "gain",
+     "does": "-60 (off) to +10 dB; gain ramp with a 10 ms time constant",
+     "parameters": [
+      "premix/m457/N/level",
+      "premix/m457-2/N/level"
+     ]
+    },
+    {
+     "id": "assign",
+     "label": "BUS A / B KEYS",
+     "role": "switch",
+     "does": "Puts the input on bus A, bus B or both",
+     "parameters": [
+      "premix/m457/N/a",
+      "premix/m457-2/N/a",
+      "premix/m457/N/b",
+      "premix/m457-2/N/b"
+     ]
+    },
+    {
+     "id": "sum",
+     "label": "BUS A / B SUM",
+     "role": "mixer",
+     "does": "Adds channel to channel; each bus is as wide as its widest input"
+    },
+    {
+     "id": "bus_meter",
+     "label": "BUS METERS",
+     "role": "meter",
+     "does": "Peak of bus A and bus B"
+    },
+    {
+     "id": "output",
+     "label": "PRE MIX OUT A / B",
+     "role": "output",
+     "does": "Two flows per module"
+    }
+   ],
+   "connections": [
+    [
+     "input",
+     "sense"
+    ],
+    [
+     "sense",
+     "level"
+    ],
+    [
+     "level",
+     "assign"
+    ],
+    [
+     "assign",
+     "sum"
+    ],
+    [
+     "sum",
+     "output"
+    ],
+    [
+     "sense",
+     "input_meter"
+    ],
+    [
+     "sum",
+     "bus_meter"
+    ],
+    [
+     "sum",
+     "M457A:mix"
+    ]
+   ]
+  },
+  {
+   "device": "M457A",
+   "title": "Pre-Mixer Master Module",
+   "plugin": "premix",
+   "source": [
+    "rust/src/worker.rs",
+    "rust/src/mix.rs"
+   ],
+   "blocks": [
+    {
+     "id": "external",
+     "label": "EXTERNAL A / B",
+     "role": "input",
+     "does": "One flow per channel, patched at UNITY INPUT",
+     "parameters": [
+      "premix/master/a/ext",
+      "premix/master/b/ext"
+     ]
+    },
+    {
+     "id": "mix",
+     "label": "MIX A / B",
+     "role": "mixer",
+     "does": "Sum of bus A (or B) of the two M457 modules at unity"
+    },
+    {
+     "id": "source",
+     "label": "MIX / EXT",
+     "role": "switch",
+     "does": "Each channel takes the summed bus or its external flow",
+     "parameters": [
+      "premix/master/a/source",
+      "premix/master/b/source"
+     ]
+    },
+    {
+     "id": "level",
+     "label": "MASTER LEVEL",
+     "role": "gain",
+     "does": "-60 (off) to +10 dB; gain ramp with a 10 ms time constant",
+     "parameters": [
+      "premix/master/a/level",
+      "premix/master/b/level"
+     ]
+    },
+    {
+     "id": "meter",
+     "label": "MASTER METERS",
+     "role": "meter",
+     "does": "Peak of each master channel"
+    },
+    {
+     "id": "output",
+     "label": "MASTER A / B OUT",
+     "role": "output",
+     "does": "Two flows"
+    }
+   ],
+   "connections": [
+    [
+     "mix",
+     "source"
+    ],
+    [
+     "external",
+     "source"
+    ],
+    [
+     "source",
+     "level"
+    ],
+    [
+     "level",
+     "output"
+    ],
+    [
+     "level",
+     "meter"
+    ]
+   ]
+  }
+ ]
+}

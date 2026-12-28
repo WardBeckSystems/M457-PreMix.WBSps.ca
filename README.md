@@ -1,5 +1,77 @@
 # M457-PreMix.WBSps.ca: the PRE-MIXERS bucket
 
+<!-- made:blocks -->
+## Block diagrams
+
+Solid lines: audio or data. Dotted lines: side chain or control. What each block does: [BLOCKS.md](BLOCKS.md).
+
+### M450 Radio Mixer (ten in the rack)
+
+```mermaid
+flowchart LR
+    M450__inputs(["INPUT A / B"])
+    M450__select{{"INPUT KEYS"}}
+    M450__input_meter>"INPUT METER"]
+    M450__level[/"LEVEL"\]
+    M450__keys["M1 / M2 KEYS"]
+    M450__phone{{"PHONE KEY"}}
+    M450__meters>"OUTPUT METERS"]
+    M450__master_outputs(["M1 / M2 OUT"])
+    M450__phone_output(["PHONE OUT"])
+    M450__inputs --> M450__select
+    M450__select --> M450__level
+    M450__level --> M450__keys
+    M450__keys --> M450__master_outputs
+    M450__select --> M450__input_meter
+    M450__select --> M450__phone
+    M450__phone --> M450__phone_output
+    M450__keys --> M450__meters
+    M450__phone --> M450__meters
+```
+
+### M457 Pre-Mixer Module (two in the rack)
+
+```mermaid
+flowchart LR
+    M457__input(["INPUTS 1-4"])
+    M457__sense[/"SENSITIVITY"\]
+    M457__input_meter>"INPUT METER"]
+    M457__level[/"MIX LEVEL"\]
+    M457__assign{{"BUS A / B KEYS"}}
+    M457__sum(("BUS A / B SUM"))
+    M457__bus_meter>"BUS METERS"]
+    M457__output(["PRE MIX OUT A / B"])
+    M457__input --> M457__sense
+    M457__sense --> M457__level
+    M457__level --> M457__assign
+    M457__assign --> M457__sum
+    M457__sum --> M457__output
+    M457__sense --> M457__input_meter
+    M457__sum --> M457__bus_meter
+    M457__sum --> M457A__mix
+    M457A__mix["M457A · MIX A / B"]:::outside
+    classDef outside stroke-dasharray: 4 4
+```
+
+### M457A Pre-Mixer Master Module
+
+```mermaid
+flowchart LR
+    M457A__external(["EXTERNAL A / B"])
+    M457A__mix(("MIX A / B"))
+    M457A__source{{"MIX / EXT"}}
+    M457A__level[/"MASTER LEVEL"\]
+    M457A__meter>"MASTER METERS"]
+    M457A__output(["MASTER A / B OUT"])
+    M457A__mix --> M457A__source
+    M457A__external --> M457A__source
+    M457A__source --> M457A__level
+    M457A__level --> M457A__output
+    M457A__level --> M457A__meter
+```
+
+<!-- /made:blocks -->
+
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|

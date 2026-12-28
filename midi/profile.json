@@ -34,7 +34,8 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
       "parameters": [
         {
@@ -132,6 +133,281 @@
             "mix",
             "ext"
           ]
+        }
+      ],
+      "blocks": [
+        {
+          "name": "M450/inputs",
+          "label": "INPUT A / B",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M450/select",
+          "label": "INPUT KEYS",
+          "role": "switch",
+          "parameters": []
+        },
+        {
+          "name": "M450/input_meter",
+          "label": "INPUT METER",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M450/level",
+          "label": "LEVEL",
+          "role": "gain",
+          "parameters": []
+        },
+        {
+          "name": "M450/keys",
+          "label": "M1 / M2 KEYS",
+          "role": "mute",
+          "parameters": []
+        },
+        {
+          "name": "M450/phone",
+          "label": "PHONE KEY",
+          "role": "switch",
+          "parameters": []
+        },
+        {
+          "name": "M450/meters",
+          "label": "OUTPUT METERS",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M450/master_outputs",
+          "label": "M1 / M2 OUT",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M450/phone_output",
+          "label": "PHONE OUT",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M457/input",
+          "label": "INPUTS 1-4",
+          "role": "input",
+          "parameters": [
+            "premix/m457/N/input",
+            "premix/m457-2/N/input"
+          ]
+        },
+        {
+          "name": "M457/sense",
+          "label": "SENSITIVITY",
+          "role": "gain",
+          "parameters": [
+            "premix/m457/N/sens",
+            "premix/m457-2/N/sens"
+          ]
+        },
+        {
+          "name": "M457/input_meter",
+          "label": "INPUT METER",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M457/level",
+          "label": "MIX LEVEL",
+          "role": "gain",
+          "parameters": [
+            "premix/m457/N/level",
+            "premix/m457-2/N/level"
+          ]
+        },
+        {
+          "name": "M457/assign",
+          "label": "BUS A / B KEYS",
+          "role": "switch",
+          "parameters": [
+            "premix/m457/N/a",
+            "premix/m457-2/N/a",
+            "premix/m457/N/b",
+            "premix/m457-2/N/b"
+          ]
+        },
+        {
+          "name": "M457/sum",
+          "label": "BUS A / B SUM",
+          "role": "mixer",
+          "parameters": []
+        },
+        {
+          "name": "M457/bus_meter",
+          "label": "BUS METERS",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M457/output",
+          "label": "PRE MIX OUT A / B",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M457A/external",
+          "label": "EXTERNAL A / B",
+          "role": "input",
+          "parameters": [
+            "premix/master/a/ext",
+            "premix/master/b/ext"
+          ]
+        },
+        {
+          "name": "M457A/mix",
+          "label": "MIX A / B",
+          "role": "mixer",
+          "parameters": []
+        },
+        {
+          "name": "M457A/source",
+          "label": "MIX / EXT",
+          "role": "switch",
+          "parameters": [
+            "premix/master/a/source",
+            "premix/master/b/source"
+          ]
+        },
+        {
+          "name": "M457A/level",
+          "label": "MASTER LEVEL",
+          "role": "gain",
+          "parameters": [
+            "premix/master/a/level",
+            "premix/master/b/level"
+          ]
+        },
+        {
+          "name": "M457A/meter",
+          "label": "MASTER METERS",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M457A/output",
+          "label": "MASTER A / B OUT",
+          "role": "output",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "M450/inputs",
+          "destination": "M450/select",
+          "control": false
+        },
+        {
+          "source": "M450/select",
+          "destination": "M450/level",
+          "control": false
+        },
+        {
+          "source": "M450/level",
+          "destination": "M450/keys",
+          "control": false
+        },
+        {
+          "source": "M450/keys",
+          "destination": "M450/master_outputs",
+          "control": false
+        },
+        {
+          "source": "M450/select",
+          "destination": "M450/input_meter",
+          "control": false
+        },
+        {
+          "source": "M450/select",
+          "destination": "M450/phone",
+          "control": false
+        },
+        {
+          "source": "M450/phone",
+          "destination": "M450/phone_output",
+          "control": false
+        },
+        {
+          "source": "M450/keys",
+          "destination": "M450/meters",
+          "control": false
+        },
+        {
+          "source": "M450/phone",
+          "destination": "M450/meters",
+          "control": false
+        },
+        {
+          "source": "M457/input",
+          "destination": "M457/sense",
+          "control": false
+        },
+        {
+          "source": "M457/sense",
+          "destination": "M457/level",
+          "control": false
+        },
+        {
+          "source": "M457/level",
+          "destination": "M457/assign",
+          "control": false
+        },
+        {
+          "source": "M457/assign",
+          "destination": "M457/sum",
+          "control": false
+        },
+        {
+          "source": "M457/sum",
+          "destination": "M457/output",
+          "control": false
+        },
+        {
+          "source": "M457/sense",
+          "destination": "M457/input_meter",
+          "control": false
+        },
+        {
+          "source": "M457/sum",
+          "destination": "M457/bus_meter",
+          "control": false
+        },
+        {
+          "source": "M457/sum",
+          "destination": "M457A/mix",
+          "control": false
+        },
+        {
+          "source": "M457A/mix",
+          "destination": "M457A/source",
+          "control": false
+        },
+        {
+          "source": "M457A/external",
+          "destination": "M457A/source",
+          "control": false
+        },
+        {
+          "source": "M457A/source",
+          "destination": "M457A/level",
+          "control": false
+        },
+        {
+          "source": "M457A/level",
+          "destination": "M457A/output",
+          "control": false
+        },
+        {
+          "source": "M457A/level",
+          "destination": "M457A/meter",
+          "control": false
         }
       ]
     }
