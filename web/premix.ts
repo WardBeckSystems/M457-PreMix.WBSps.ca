@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The client of the PRE-MIX rack. The TAP does the mixing (PreMix.WBSps.ca/rust, /api/premix).
+ * The client of the PRE-MIX rack. The TAP does the mixing (SUB MODULE - PreMix.WBSps.ca/rust, /api/premix).
  *
  * - Two M457 4×2 pre-mixers. Each puts four inputs (SENSITIVITY, MIXER LEVEL, A / B) onto its two summing buses.
  * - The M457A master adds the buses. Each channel has MIX or EXTERNAL, and MASTER LEVEL.

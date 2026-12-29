@@ -3,7 +3,7 @@
  * The PRE-MIX rack in MIX: two M457 4×2 pre-mixers (four modules wide each) and the M457A master, their summing
  * point (two modules wide). Ten modules, one rack.
  *
- * M457.ts and M457A.ts are the faces. premix.ts is the client of the TAP (PreMix.WBSps.ca/rust → /api/premix).
+ * M457.ts and M457A.ts are the faces. premix.ts is the client of the TAP (SUB MODULE - PreMix.WBSps.ca/rust → /api/premix).
  * Without the TAP, the modules are dim.
  *
  * Why: the user asked for it (user, 2026-12-06: "in the mixer tab I would like a rack of M457 Pre-Mixer Module", "4

@@ -1,7 +1,7 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck Systems Ltd). */
 /**
  * The view of the M450 Radio Mixer, the first of the MIXERS bucket (user, 2026-12-22): draws the module, turns its big knob (drag and
- * wheel) and sends its switches. The Tap side is PreMix.WBSps.ca/rust/src/radio.rs.
+ * wheel) and sends its switches. The Tap side is SUB MODULE - PreMix.WBSps.ca/rust/src/radio.rs.
  *
  * Used by: src/app.ts (RadioMixView).
  */

@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck Systems Ltd). */
 /**
- * The client of GET and POST /api/radiomix (PreMix.WBSps.ca/rust/src/radio.rs): the state of the M450 Radio Mixer.
+ * The client of GET and POST /api/radiomix (SUB MODULE - PreMix.WBSps.ca/rust/src/radio.rs): the state of the M450 Radio Mixer.
  *
  * Why: one client keeps one state for the face. It polls only while the view shows ("lazy off screen").
  */

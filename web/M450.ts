@@ -7,7 +7,7 @@
  *
  * Why: the user, 2026-12-22: "the first bucket in mixer needs to be a new module. It is very simple. It is a big 2 module wide knob. It has an
  * input switch A and B like an early radio console. It needs 2 inputs. A big knob. It feeds M1 or M2 based on switches. Then there is a Phone Button".
- * The Tap side: PreMix.WBSps.ca/rust/src/radio.rs (/api/radiomix).
+ * The Tap side: SUB MODULE - PreMix.WBSps.ca/rust/src/radio.rs (/api/radiomix).
  *
  * Used by: radiomix.ts (RadioMixView).
  */
