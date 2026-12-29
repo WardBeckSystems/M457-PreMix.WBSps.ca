@@ -1,0 +1,5 @@
+{
+ "clippy::cognitive_complexity | rust/src/worker.rs | worker": [
+  31
+ ]
+}
