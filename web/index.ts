@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The PRE-MIX rack in MIX: two M457 4×2 pre-mixers (four modules wide each) and the M457A master, their summing
+ * The PRE-MIX rack in MIX: two M457 4×2 pre-mixers (one module four wide each) and the M457A master, their summing
  * point (two modules wide). Ten modules, one rack.
  *
  * M457.ts and M457A.ts are the faces. premix.ts is the client of the TAP (SUB MODULE - PreMix.WBSps.ca/rust → /api/premix).

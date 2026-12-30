@@ -2,7 +2,7 @@
 /**
  * The face of the M457 4×2 Pre-Mixer (1975|8), set upright. The real module lies in a tray, with four channels across.
  * Each channel has a concentric SENSITIVITY / MIXER LEVEL knob and the A and B assign switches (user, 2026-12-06: "4
- * plus a summing point so that's 4 modules wide"). Here each channel is one module wide. Top to bottom:
+ * plus a summing point so that's 4 modules wide"). Here it is one module four wide, its channels side by side. Top to bottom:
  *
  *   INPUT 1 … 4   A red input selector: the source, any MXL (Media eXchange Layer) flow (user: "each needs a red input
  *                 selector source").
@@ -62,8 +62,6 @@ const strip = (inputNumber: number, channel: number, horizontalCentre = STRIP / 
   { kind: 'push', key: `b${inputNumber}`, label: `INPUT ${inputNumber} to bus B`, at: [horizontalCentre, 20], d: 10, colour: 'white' },
   { kind: 'html', key: `bus_b${inputNumber}`, at: [horizontalCentre, 12], w: 30 },
 ];
-/** Makes the panel of input `inputNumber`. Why: each input is its own module (user, 2026-12-06: "this should be 8 modules": two M457s, four inputs each). */
-export const inputPanel = (inputNumber: number, channel = inputNumber): Panel => ({ w: STRIP, top: 128, bottom: 8, items: strip(inputNumber, channel) });
 
 /** Draws a red input selector: any MXL flow but the outputs of the rack. `empty` is what the screen shows with no source (default "<name> —"). Why: the M457 inputs and the M457A EXTERNALs use it. */
 export function pick(attributes: string, current: string, label: string, name: string, empty = `${name} —`): string {
@@ -73,7 +71,7 @@ export function pick(attributes: string, current: string, label: string, name: s
   return `<select class="ir-rx-pick"${selectAttributes} ${attributes} data-dm-cols="8" data-dm-rows="2" aria-label="${escapeMarkup(`${name} source`)}"${premix.online ? '' : ' disabled title="Start the Ward-Beck Audio Tap: it does the mixing"'}><option value="">${premix.online ? empty : 'no TAP'}</option>${lost}${optionsHtml}</select>`;
 }
 
-/** Draws M457 `id`: its four inputs, a narrow module each. Why: index.ts draws two M457s, eight strips. */
+/** Draws M457 `id`: one module four wide, its four inputs side by side. Why: index.ts draws two M457s, eight inputs. */
 export function mixerModulesHtml(id: string): string {
   const mixer: Mixer = premix.mixer(id);
   const values: Record<string, number | boolean> = {};
@@ -87,10 +85,13 @@ export function mixerModulesHtml(id: string): string {
     html[`in${inputNumber}`] = pick(`data-pm-mixer="${id}" data-pm-input="${inputNumber}"`, input.flow, input.label, `INPUT ${inputNumber}`);
   });
   const mixerNumber = id.split('.')[1], first = mixerNumber ? (Number(mixerNumber) - 1) * 4 : 0;
-  return [1, 2, 3, 4].map((inputNumber) => `<div class="ir-slot pm-slot" data-rack-units="1">
-    <section class="wbs-mod ir-mod pm-mod" data-pm="${id}" aria-label="${escapeMarkup(`M457 channel ${first + inputNumber}`)}" title="${escapeMarkup(mixer.error || `M457 4×2 Pre-Mixer (1975|8), channel ${first + inputNumber}: onto summing buses A and B`)}">
+  // one module, its four inputs side by side (user, 2026-12-29: "these 4 modules need to be 1")
+  const items = [1, 2, 3, 4].flatMap((inputNumber) => strip(inputNumber, first + inputNumber, (inputNumber - 0.5) * STRIP));
+  const name = `M457 channels ${first + 1} to ${first + 4}`;
+  return `<div class="ir-slot pm-slot" data-rack-units="4" style="--rack-units:4">
+    <section class="wbs-mod ir-mod pm-mod" data-pm="${id}" aria-label="${escapeMarkup(name)}" title="${escapeMarkup(mixer.error || `M457 4×2 Pre-Mixer (1975|8), channels ${first + 1} to ${first + 4}: onto summing buses A and B`)}">
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M457</span></div>
-      <div class="wbs-mod-grp ir-panel-grp${premix.online ? '' : ' ir-idle'}">${panelHtml({ id }, inputPanel(inputNumber, first + inputNumber), values, html)}</div>
-      <div class="wbs-mod-does">${mixer.error && inputNumber === 1 ? `<span class="pm-err">${escapeMarkup(mixer.error)}</span>` : 'PRE-MIXER'}</div>
-    </section></div>`).join('');
+      <div class="wbs-mod-grp ir-panel-grp${premix.online ? '' : ' ir-idle'}">${panelHtml({ id }, { w: 4 * STRIP, top: 128, bottom: 8, items }, values, html)}</div>
+      <div class="wbs-mod-does">${mixer.error ? `<span class="pm-err">${escapeMarkup(mixer.error)}</span>` : 'PRE-MIXER'}</div>
+    </section></div>`;
 }
