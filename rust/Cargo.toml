@@ -1,7 +1,7 @@
 [package]
 name = "wbs-premix"
 description = "The PRE-MIXERS rack (the XTM's MIX tab): two M457 4x2 pre-mixers and the M457A master over MXL flows"
-version = "26.12.30"
+version = "26.12.31"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
