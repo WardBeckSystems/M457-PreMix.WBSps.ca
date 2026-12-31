@@ -34,24 +34,55 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State",
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [
         {
+          "path": "inputs/premix/mNa-read-N/source",
+          "group": "input",
+          "kind": "text"
+        },
+        {
+          "path": "inputs/premix/mNa-read-N/state",
+          "group": "input",
+          "kind": "enum",
+          "options": [
+            "null",
+            "connected",
+            "silent",
+            "active"
+          ]
+        },
+        {
+          "path": "inputs/premix/mNa-read-N/level_db",
+          "group": "input",
+          "kind": "number",
+          "min": -120.0,
+          "max": 24.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
           "path": "premix/m457-2/N/a",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "premix/m457-2/N/b",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "premix/m457-2/N/input",
+          "group": "parameter",
           "kind": "text"
         },
         {
           "path": "premix/m457-2/N/level",
+          "group": "parameter",
           "kind": "number",
           "min": -60.0,
           "max": 10.0,
@@ -60,6 +91,7 @@
         },
         {
           "path": "premix/m457-2/N/sens",
+          "group": "parameter",
           "kind": "number",
           "min": -15.0,
           "max": 15.0,
@@ -68,18 +100,22 @@
         },
         {
           "path": "premix/m457/N/a",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "premix/m457/N/b",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "premix/m457/N/input",
+          "group": "parameter",
           "kind": "text"
         },
         {
           "path": "premix/m457/N/level",
+          "group": "parameter",
           "kind": "number",
           "min": -60.0,
           "max": 10.0,
@@ -88,6 +124,7 @@
         },
         {
           "path": "premix/m457/N/sens",
+          "group": "parameter",
           "kind": "number",
           "min": -15.0,
           "max": 15.0,
@@ -96,10 +133,12 @@
         },
         {
           "path": "premix/master/a/ext",
+          "group": "parameter",
           "kind": "text"
         },
         {
           "path": "premix/master/a/level",
+          "group": "parameter",
           "kind": "number",
           "min": -60.0,
           "max": 10.0,
@@ -108,6 +147,7 @@
         },
         {
           "path": "premix/master/a/source",
+          "group": "parameter",
           "kind": "enum",
           "options": [
             "mix",
@@ -116,10 +156,12 @@
         },
         {
           "path": "premix/master/b/ext",
+          "group": "parameter",
           "kind": "text"
         },
         {
           "path": "premix/master/b/level",
+          "group": "parameter",
           "kind": "number",
           "min": -60.0,
           "max": 10.0,
@@ -128,6 +170,7 @@
         },
         {
           "path": "premix/master/b/source",
+          "group": "parameter",
           "kind": "enum",
           "options": [
             "mix",
