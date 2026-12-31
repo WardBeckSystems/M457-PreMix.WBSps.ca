@@ -16,7 +16,7 @@ use wbs_rackio::block_loop::{self, BlockWorker, Seen};
 use wbs_rackio::lead::Lead;
 use wbs_rackio::opener::Opener;
 use wbs_rackio::pace::{loud, loud64, Pace, MIXER_REST};
-use wbs_rackio::{hold_peak, lock, peaks_of_double_samples, real_time, Buffers, MAXIMUM_BLOCK, MAXIMUM_CHANNELS};
+use wbs_rackio::{hold_peak, lock, peaks_of_double_samples, Buffers, MAXIMUM_BLOCK, MAXIMUM_CHANNELS};
 
 /// The samples of a block: of each receiver, its channels (None: no flow; no channels: the flow opens now).
 type Blocks<'block> = [Option<&'block [Vec<f32>]>; MOST_RECEIVERS];
@@ -226,16 +226,11 @@ fn set_bus_meters(rack_state: &mut Rack, buses: &Buses) {
 /// or EXTERNAL onto the master, and writes the six transmitters. It never returns.
 ///
 /// Why: one thread for the whole rack keeps the buses and the master on the same samples. A receiver that runs
-/// in real time is the clock; with none, the wall clock is the clock (`frames`). The two steps are those of wbs_rackio
-/// `BlockWorker`; the loop is not `block_loop::run`, which would give this thread real-time priority, and this rack
-/// runs at ordinary priority. It is an audio thread all the same: wbs_mxl leaves its file work to another thread.
+/// in real time is the clock; with none, the wall clock is the clock (`frames`). The loop is the shared one of
+/// wbs_rackio, at ordinary priority as always.
 pub(crate) fn worker() {
-    let mut worker = Worker::new(Instant::now, Opener::start("premix-open", MOST_RECEIVERS, RackClerk::default()));
-    real_time::declare_audio_thread();
-    loop {
-        let wait = worker.pass();
-        std::thread::sleep(wait);
-    }
+    let opener = Opener::start("premix-open", MOST_RECEIVERS, RackClerk::default());
+    block_loop::run_at_ordinary_priority(|| Worker::new(Instant::now, opener), None);
 }
 
 /// The recorded blocks of a run.

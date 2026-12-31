@@ -12,10 +12,10 @@ use crate::radio::{output_id, output_label, radio, Radio};
 use crate::receivers::{close_transmitter, frames, joined, new_transmitter, ramp, settle, Receivers};
 use crate::{RAMP_SECONDS_SETTING, RATE_HERTZ};
 use std::time::{Duration, Instant};
-use wbs_rackio::block_loop::BlockWorker;
+use wbs_rackio::block_loop::{self, BlockWorker};
 use wbs_rackio::lead::Lead;
 use wbs_rackio::opener::{Clerk, Opener, Tried};
-use wbs_rackio::{hold_peak, lock, peaks, peaks_of_double_samples, real_time, Buffers, MAXIMUM_BLOCK, MAXIMUM_CHANNELS};
+use wbs_rackio::{hold_peak, lock, peaks, peaks_of_double_samples, Buffers, MAXIMUM_BLOCK, MAXIMUM_CHANNELS};
 
 /// The clerk of one M450: what is wrong with each of its two inputs.
 pub(crate) struct RadioClerk {
@@ -202,16 +202,10 @@ impl BlockWorker for RadioWorker {
     }
 }
 
-/// The loop of M450 `instance` (counted from 0), at ordinary priority. It is an audio thread all the same: wbs_mxl leaves
-/// its file work to another thread.
+/// The loop of M450 `instance` (counted from 0), on the shared loop of wbs_rackio, at ordinary priority as always.
 pub(crate) fn radio_loop(instance: usize) {
     let opener = Opener::start(&format!("radio-open-{}", instance + 1), 2, RadioClerk::new(instance));
-    let mut worker = RadioWorker::new(instance, Instant::now, opener);
-    real_time::declare_audio_thread();
-    loop {
-        let wait = worker.pass();
-        std::thread::sleep(wait);
-    }
+    block_loop::run_at_ordinary_priority(|| RadioWorker::new(instance, Instant::now, opener), None);
 }
 
 /// The recorded blocks of a run, and what comes later.
