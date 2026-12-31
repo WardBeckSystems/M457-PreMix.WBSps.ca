@@ -22,7 +22,9 @@ fn peaks_dbfs(peaks: &[f32]) -> Vec<f64> {
 ///
 /// Why: the MIX face of the XTM (Ward-Beck XTM console) draws from this answer, and each POST answers with it.
 pub fn status() -> Value {
-    serde_json::to_value(reply(&lock(rack()))).unwrap_or(Value::Null)
+    // The audio thread waits for this lock: it is held for the copy only, and the text is built after that.
+    let reply = reply(&lock(rack()));
+    serde_json::to_value(reply).unwrap_or(Value::Null)
 }
 
 /// Gives the typed reply of rack `rack_state` (types.rs). Why: `status` sends it, and the tests compare it with the

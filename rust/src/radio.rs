@@ -83,7 +83,8 @@ fn dbfs(peaks_now: &[f32]) -> Vec<f64> {
 
 /// Gives the state of M450 `instance` (counted from 0).
 pub fn status(instance: usize) -> Value {
-    let state = lock(radio(instance));
+    // The audio thread waits for this lock: it is held for a copy only, and the text is built after that.
+    let state = lock(radio(instance)).clone();
     json!({
         "id": "M450", "n": instance + 1, "input": if state.picks_second_input { "b" } else { "a" }, "level_db": state.level_decibels, "level_range": LEVEL_RANGE,
         "m1": state.feeds_first_output, "m2": state.feeds_second_output, "phone": state.phone,
