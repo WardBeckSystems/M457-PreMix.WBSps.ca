@@ -1,0 +1,26 @@
+{
+  "first input": {
+    "flows": {
+      "wbs-radiomix-5-m1": "41280 frames e668cf9f47fab7ff",
+      "wbs-radiomix-5-m2": "41280 frames b5d48449e67158de",
+      "wbs-radiomix-5-phone": "41280 frames 8647512ebc47d885"
+    },
+    "status": "{\"id\":\"M450\",\"n\":5,\"input\":\"a\",\"level_db\":-7.0,\"level_range\":[-60.0,10.0],\"m1\":true,\"m2\":true,\"phone\":true,\"flow_a\":\"test-radio-source-1\",\"flow_b\":\"test-radio-source-2\",\"label_a\":\"NAME test-radio-source-1\",\"label_b\":\"NAME test-radio-source-2\",\"outputs\":{\"m1\":\"wbs-radiomix-5-m1\",\"m2\":\"wbs-radiomix-5-m2\",\"phone\":\"wbs-radiomix-5-phone\"},\"dbfs\":{\"input\":[-14.0],\"m1\":[-18.7],\"m2\":[-21.0],\"phone\":[-14.0]},\"error\":\"\"}"
+  },
+  "second input": {
+    "flows": {
+      "wbs-radiomix-5-m1": "48000 frames 885de852595c9fe1",
+      "wbs-radiomix-5-m2": "48000 frames c966aef31cc1ae0e",
+      "wbs-radiomix-5-phone": "48000 frames 46d298e96f1386dd"
+    },
+    "status": "{\"id\":\"M450\",\"n\":5,\"input\":\"b\",\"level_db\":-7.0,\"level_range\":[-60.0,10.0],\"m1\":false,\"m2\":true,\"phone\":true,\"flow_a\":\"test-radio-source-1\",\"flow_b\":\"test-radio-source-2\",\"label_a\":\"NAME test-radio-source-1\",\"label_b\":\"NAME test-radio-source-2\",\"outputs\":{\"m1\":\"wbs-radiomix-5-m1\",\"m2\":\"wbs-radiomix-5-m2\",\"phone\":\"wbs-radiomix-5-phone\"},\"dbfs\":{\"input\":[-16.4,-16.4],\"m1\":[-27.7,-27.5],\"m2\":[-23.4,-23.4],\"phone\":[-16.4,-16.4]},\"error\":\"\"}"
+  },
+  "other flow": {
+    "flows": {
+      "wbs-radiomix-5-m1": "19200 frames aa99df740b4b0dba",
+      "wbs-radiomix-5-m2": "19200 frames 7fe8f348cd3b482d",
+      "wbs-radiomix-5-phone": "19200 frames 0c0713e2bc09a8e5"
+    },
+    "status": "{\"id\":\"M450\",\"n\":5,\"input\":\"b\",\"level_db\":-7.0,\"level_range\":[-60.0,10.0],\"m1\":true,\"m2\":true,\"phone\":true,\"flow_a\":\"\",\"flow_b\":\"test-radio-source-3\",\"label_a\":\"NAME test-radio-source-1\",\"label_b\":\"NAME test-radio-source-3\",\"outputs\":{\"m1\":\"wbs-radiomix-5-m1\",\"m2\":\"wbs-radiomix-5-m2\",\"phone\":\"wbs-radiomix-5-phone\"},\"dbfs\":{\"input\":[-14.0,-14.0,-14.0,-14.0,-14.0,-14.0],\"m1\":[-21.0,-21.0,-21.0,-21.0,-21.0,-21.0],\"m2\":[-21.0,-21.0,-21.0,-21.0,-21.0,-21.0],\"phone\":[-14.0,-14.0,-14.0,-14.0,-14.0,-14.0]},\"error\":\"\"}"
+  }
+}

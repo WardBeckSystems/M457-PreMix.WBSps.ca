@@ -3,166 +3,36 @@
 //! master channels, and writes the six transmitters.
 //!
 //! Why a separate file: the audio thread is one job, apart from the API (application programming interface) and the
-//! saved state. Used by: lib.rs (`start`).
+//! saved state. Used by: lib.rs (`start`). The opener thread (wbs_rackio opener.rs, clerk.rs) opens and closes the
+//! receivers and makes the transmitters, and each buffer stays from pass to pass, so that a pass opens no file and
+//! allocates nothing (WardBeckSystems/WBSps.ca-Site-building-tools#64; allocation_tests.rs is the proof).
 
+use crate::clerk::{make_transmitters, RackClerk};
 use crate::mix::{add_into, level_gain, sensitivity_gain, width};
-use crate::{master_id, out_id, rack, Rack, MIXERS, RECEIVER_REVISION};
-use std::sync::Arc;
+use crate::receivers::{frames, ramp, Receiver, Receivers, MOST_RECEIVERS};
+use crate::{rack, Rack, RAMP_SECONDS_SETTING, RATE_HERTZ, RECEIVER_REVISION};
 use std::time::{Duration, Instant};
-use wbs_mxl::{engine, MxlFlow};
-use wbs_rackio::block_loop::{self, BlockWorker, Every, Seen};
+use wbs_rackio::block_loop::{self, BlockWorker, Seen};
 use wbs_rackio::lead::Lead;
-use wbs_rackio::pace::{loud64, Pace, MIXER_REST};
-use wbs_rackio::{lock, peaks, Reader, MAXIMUM_BLOCK, MAXIMUM_CHANNELS, RING_SECONDS};
+use wbs_rackio::opener::Opener;
+use wbs_rackio::pace::{loud, loud64, Pace, MIXER_REST};
+use wbs_rackio::{hold_peak, lock, peaks_of_double_samples, real_time, Buffers, MAXIMUM_BLOCK, MAXIMUM_CHANNELS};
 
-/// The sample rate of the rack, hertz. Why: an input at another rate is reported as an error.
-const RATE: u32 = 48000;
-/// The time constant of the gain ramp, seconds. Why: a turn of a knob must never make a click.
-const RAMP_SECONDS: f64 = 0.01;
+/// The samples of a block: of each receiver, its channels (None: no flow; no channels: the flow opens now).
+type Blocks<'block> = [Option<&'block [Vec<f32>]>; MOST_RECEIVERS];
 
-/// One receiver: its flow id, its reader, and the ring position read to.
-pub(crate) struct Receiver {
-    pub(crate) source: String,
-    pub(crate) reader: Option<Reader>,
-    pub(crate) cursor: usize,
-}
-
-impl Receiver {
-    /// Gives the samples ready to read (at most MAXIMUM_BLOCK; a receiver that falls behind skips forward). A lost flow
-    /// closes the reader.
-    pub(crate) fn available(&mut self) -> usize {
-        let Some(reader) = &self.reader else { return 0 };
-        let Some(head) = reader.head() else {
-            self.reader = None;
-            return 0;
-        };
-        let ring_length = reader.ring_length().max(1);
-        let mut available = (head + ring_length - self.cursor) % ring_length;
-        if available > MAXIMUM_BLOCK {
-            self.cursor = (head + ring_length - MAXIMUM_BLOCK) % ring_length;
-            available = MAXIMUM_BLOCK;
-        }
-        available
-    }
-    /// Lets all but the newest `sample_count` samples go. Why: what waited in a receiver while it was not the clock is
-    /// old audio.
-    pub(crate) fn keep(&mut self, sample_count: usize) {
-        if let Some((head, ring_length)) = self.reader.as_ref().and_then(|reader| reader.head().map(|head| (head, reader.ring_length().max(1)))) {
-            self.cursor = (head + ring_length - sample_count.min(ring_length)) % ring_length;
-        }
-    }
-    /// Reads `sample_count` samples of each channel as f64, and moves the cursor on.
-    pub(crate) fn take(&mut self, sample_count: usize) -> Vec<Vec<f64>> {
-        let Some(reader) = &self.reader else { return Vec::new() };
-        let ring_length = reader.ring_length().max(1);
-        let channels = reader.read(self.cursor, sample_count);
-        self.cursor = (self.cursor + sample_count) % ring_length;
-        channels.into_iter().map(|channel| channel.into_iter().map(f64::from).collect()).collect()
-    }
-    /// Gives the channel count of the open flow, or None.
-    pub(crate) fn channels(&self) -> Option<usize> {
-        self.reader.as_ref().map(|reader| reader.channels())
-    }
-}
-
-/// Gives the receivers that the rack wants: 8 inputs (M457 1-4, M457.2 1-4), then the two EXTERNALs of the master.
-fn wanted() -> Vec<String> {
-    let rack_state = lock(rack());
-    rack_state
-        .mixers
-        .iter()
-        .flat_map(|mixer| mixer.inputs.iter().map(|input| input.flow.clone()))
-        .chain(rack_state.master.iter().map(|channel| channel.external_flow.clone()))
-        .collect()
-}
-
-/// Gives transmitter `slot` (0-3: the buses, 4-5: the master) with `channel_count` channels. It makes the flow again
-/// when the width changes.
-///
-/// Why: a bus is as wide as its widest input, so the width can change at each pass.
-fn ensure_out(slot: usize, channel_count: usize) -> Arc<MxlFlow> {
-    let mut rack_state = lock(rack());
-    if let Some(transmitter) = &rack_state.transmitters[slot] {
-        if transmitter.channel_count == channel_count {
-            return transmitter.clone();
-        }
-        wbs_mxl::unregister_flow(&transmitter.flow_id);
-        transmitter.close();
-    }
-    let (id, label) = match slot {
-        0..=3 => {
-            let (mixer, bus) = (MIXERS[slot / 2], ["a", "b"][slot % 2]);
-            // The label tells what it is, not the model: PRE MIX OUT A / B (the second pre-mixer: PRE MIX 2 OUT A / B).
-            let number = if slot < 2 { String::new() } else { " 2".into() };
-            (out_id(mixer, bus), format!("PRE MIX{number} OUT {}", bus.to_uppercase()))
-        }
-        _ => {
-            let bus = ["a", "b"][slot - 4];
-            (master_id(bus), format!("M457A MASTER {}", bus.to_uppercase()))
-        }
-    };
-    let media_engine = engine();
-    let transmitter = Arc::new(MxlFlow::new(
-        &media_engine.shared_memory_base_folder(),
-        &media_engine.domain_id(),
-        &id,
-        &label,
-        RATE,
-        channel_count,
-        RATE as usize * RING_SECONDS,
-        256,
-        "rack",
-    ));
-    wbs_mxl::register_flow(transmitter.clone());
-    wbs_log::information("premix", &format!("writing {id} ({channel_count} ch)"));
-    rack_state.transmitters[slot] = Some(transmitter.clone());
-    transmitter
-}
-
-/// Gives the samples to mix now (0: wait): a receiver that gives samples in real time is the clock, else the wall clock
-/// (wbs_rackio lead.rs).
-///
-/// Why: the first open receiver was the clock. When it was fed by the pre-mixer's own output, the mixer waited for itself
-/// for good (Ward-Beck-Audio-Tap#52).
-pub(crate) fn frames(receivers: &mut [Receiver], lead: &mut Lead, now: Instant) -> usize {
-    let available: Vec<Option<usize>> =
-        receivers.iter_mut().map(|receiver| if receiver.reader.is_some() { Some(receiver.available()) } else { None }).collect();
-    let lead_before = lead.at();
-    let frame_count = lead.frames(&available, MAXIMUM_BLOCK, now);
-    if let Some(lead_index) = lead.at().filter(|_| lead.at() != lead_before) {
-        receivers[lead_index].keep(frame_count);
-    }
-    frame_count
-}
-
-/// Moves `ramp_gain` toward `target` for `frame_count` samples, one step each sample, and gives the gain of each sample.
-pub(crate) fn ramp(ramp_gain: &mut f64, target: f64, step: f64, frame_count: usize) -> Vec<f64> {
-    let mut gains = Vec::with_capacity(frame_count);
-    let mut gain = *ramp_gain;
-    for _ in 0..frame_count {
-        gain += (target - gain) * step;
-        gains.push(gain);
-    }
-    *ramp_gain = gain;
-    gains
-}
-
-/// Gives a block of 64-bit samples as 32-bit samples. Why: the peak meters read 32-bit samples.
-pub(crate) fn as_single_precision(block: &[Vec<f64>]) -> Vec<Vec<f32>> {
-    block.iter().map(|channel| channel.iter().map(|sample| *sample as f32).collect()).collect()
-}
-
-/// The samples of a block: of each receiver, its channels (empty while the receiver is not open).
-type Blocks = Vec<Vec<Vec<f64>>>;
+/// The channels of the six outputs, silent before the mix.
+type Buses<'block> = [&'block mut [Vec<f64>]; 6];
 
 /// What the worker thread keeps from one pass to the next.
 ///
 /// Why: `pass` (wbs_rackio `BlockWorker`) does one block and comes back, so a test can drive the mix one pass at a time.
 struct Worker {
+    /// The time now. A test gives its own.
+    now: fn() -> Instant,
     seen_revision: Seen,
-    receivers: Vec<Receiver>,
-    /// Opens the receivers that are not open, at most once a second.
-    tries: Every,
+    /// The 8 inputs (M457 1-4, M457.2 1-4), then the two EXTERNALs of the master.
+    receivers: Receivers,
     lead: Lead,
     /// The pace: 2 milliseconds (5 milliseconds on the wall clock) while sound comes in or goes out, 20 milliseconds
     /// once all was silent for 4 seconds (Ward-Beck-Audio-Tap#38). Why: with nothing routed the pre-mixer mixed
@@ -170,283 +40,227 @@ struct Worker {
     pace: Pace,
     /// The part of the way that a gain ramp goes in each sample.
     step: f64,
+    /// The block of each transmitter.
+    mixed: [Buffers<f64>; 6],
+    scratch: Scratch,
+}
+
+/// The buffers inside one mix.
+struct Scratch {
+    /// The gain of each sample.
+    gains: Vec<f64>,
+    /// The sum of the two buses that a master channel takes.
+    summed: Buffers<f64>,
 }
 
 impl Worker {
-    /// Makes the worker with no receiver yet.
-    fn new() -> Worker {
+    /// Makes the worker with no receiver open yet, and the six transmitters.
+    fn new(now: fn() -> Instant, opener: Opener) -> Worker {
+        make_transmitters();
         Worker {
+            now,
             seen_revision: Seen::new(),
-            receivers: Vec::new(),
-            tries: Every::new(Duration::from_secs(1)),
-            lead: Lead::new(RATE, Instant::now()),
-            pace: Pace::new(Instant::now(), Duration::from_millis(2), MIXER_REST),
-            step: 1.0 - (-1.0 / (RAMP_SECONDS * RATE as f64)).exp(),
+            receivers: Receivers::new(MOST_RECEIVERS, opener),
+            lead: Lead::new(RATE_HERTZ, now()),
+            pace: Pace::new(now(), Duration::from_millis(2), MIXER_REST),
+            step: 1.0 - (-1.0 / (RAMP_SECONDS_SETTING * RATE_HERTZ as f64)).exp(),
+            mixed: std::array::from_fn(|_| Buffers::new(MAXIMUM_CHANNELS)),
+            scratch: Scratch { gains: Vec::with_capacity(MAXIMUM_BLOCK), summed: Buffers::new(MAXIMUM_CHANNELS) },
         }
     }
 
-    /// After a change by the user (a new revision): takes the flows that the receivers have now.
+    /// After a change by the user (a new revision): asks for the flows that the receivers have now.
     fn follow_settings(&mut self) {
         if !self.seen_revision.changed(&RECEIVER_REVISION) {
             return;
         }
-        self.pace.wake(Instant::now()); // a change by the user runs at the short pace at once
-        let wanted_flows = wanted();
-        if self.receivers.len() != wanted_flows.len() {
-            self.receivers = wanted_flows.iter().map(|flow| Receiver { source: flow.clone(), reader: None, cursor: 0 }).collect();
-        }
-        for (receiver, wanted_flow) in self.receivers.iter_mut().zip(&wanted_flows) {
-            if receiver.source != *wanted_flow {
-                *receiver = Receiver { source: wanted_flow.clone(), reader: None, cursor: 0 };
-            }
-        }
-        self.tries.now();
+        let now = (self.now)();
+        self.pace.wake(now); // a change by the user runs at the short pace at once
+        let rack_state = lock(rack());
+        let inputs = rack_state.mixers.iter().flat_map(|mixer| mixer.inputs.iter().map(|input| &input.flow));
+        self.receivers.follow(inputs.chain(rack_state.master.iter().map(|channel| &channel.external_flow)), now);
     }
 
-    /// Opens the receivers that are not open, at most once a second, and sets the error of each M457.
-    fn open_missing(&mut self) {
-        let missing = self.receivers.iter().any(|receiver| !receiver.source.is_empty() && receiver.reader.is_none());
-        if !missing || !self.tries.due(Instant::now()) {
-            return;
-        }
-        // The problems of M457, of M457.2 and of the EXTERNALs of the master.
-        let mut problems: [Vec<String>; 3] = Default::default();
-        for (receiver_index, receiver) in self.receivers.iter_mut().enumerate() {
-            if receiver.source.is_empty() || receiver.reader.is_some() {
-                continue;
-            }
-            open_receiver(receiver_index, receiver, &mut problems[(receiver_index / 4).min(2)]);
-        }
-        set_errors(&problems);
-    }
-
-    /// Reads up to `frame_count` frames of each open receiver, padded with silence to `frame_count`.
-    fn read_blocks(&mut self, frame_count: usize) -> Blocks {
-        self.receivers
-            .iter_mut()
-            .map(|receiver| {
-                if receiver.reader.is_none() {
-                    return Vec::new();
-                }
-                let available = receiver.available().min(frame_count);
-                let mut block = receiver.take(available);
-                for channel in &mut block {
-                    channel.resize(frame_count, 0.0);
-                }
-                block
-            })
-            .collect()
-    }
-
-    /// Mixes the blocks of the receivers onto the four buses and the two master channels, and sets the meters, all
-    /// under one lock. `buses` are the six outputs, silent on entry; `widths` those of the buses and of the master
-    /// channels.
-    fn mix(&self, blocks: &[Vec<Vec<f64>>], buses: &mut Blocks, widths: (&[usize], &[usize]), frame_count: usize) {
-        let (bus_widths, master_widths) = widths;
+    /// Says which width each transmitter must have, and asks the opener thread for those that have another one.
+    fn want_widths(&mut self) {
+        let widths: [Option<usize>; MOST_RECEIVERS] = std::array::from_fn(|place| self.receivers.each[place].channels());
         let mut rack_state = lock(rack());
-        set_mixer_widths(&mut rack_state, bus_widths);
+        let wanted = output_widths(&rack_state, &widths);
+        rack_state.wanted_widths = wanted;
+        set_mixer_widths(&mut rack_state, &wanted);
+        if rack_state.transmitters.iter().zip(wanted).any(|(transmitter, width)| transmitter.as_ref().is_none_or(|flow| flow.channel_count != width)) {
+            self.receivers.opener.ask();
+        }
+    }
+
+    /// Reads one block of each receiver, mixes them onto the four buses and the two master channels, sets the meters and
+    /// writes the six transmitters, all under one lock. Gives true when a receiver or a transmitter carries sound.
+    ///
+    /// Why the transmitters too: the opener thread takes a flow out under the lock before it closes the flow (clerk.rs).
+    fn mix(&mut self, frame_count: usize) -> bool {
+        let Worker { receivers, mixed, scratch, step, .. } = self;
+        let mut each = receivers.each.iter_mut();
+        let blocks: Blocks = std::array::from_fn(|_| each.next().and_then(|receiver: &mut Receiver| receiver.take(frame_count)));
+        let mut rack_state = lock(rack());
+        // Until the opener thread has made a transmitter again at its new width, it goes on at the old one.
+        let widths: [usize; 6] = std::array::from_fn(|slot| rack_state.transmitters[slot].as_ref().map_or(rack_state.wanted_widths[slot], |flow| flow.channel_count));
+        let mut buffers = mixed.iter_mut().zip(widths);
+        let mut buses: Buses = std::array::from_fn(|_| buffers.next().map_or(&mut [][..], |(buffer, width)| buffer.silent(width, frame_count)));
         for mixer_index in 0..2 {
-            mix_inputs(&mut rack_state, mixer_index, blocks, buses, self.step, frame_count);
+            mix_inputs(&mut rack_state, mixer_index, &blocks, &mut buses, (*step, frame_count), scratch);
         }
-        for (bus_index, width) in master_widths.iter().enumerate() {
-            mix_master(&mut rack_state, bus_index, blocks, buses, (*width, frame_count), self.step);
+        for bus_index in 0..2 {
+            mix_master(&mut rack_state, bus_index, &blocks, &mut buses, (*step, frame_count), scratch);
         }
-        set_bus_meters(&mut rack_state, buses);
+        set_bus_meters(&mut rack_state, &buses);
+        for (transmitter, bus) in rack_state.transmitters.iter().zip(&buses) {
+            if let Some(transmitter) = transmitter {
+                wbs_mxl::write_planar(transmitter, bus);
+            }
+        }
+        blocks.iter().flatten().any(|block| loud(block)) || buses.iter().any(|bus| loud64(bus))
     }
 }
 
 impl BlockWorker for Worker {
-    /// Follows the settings and opens what is missing.
+    /// Follows the settings, gives the flows that were made again back, and takes what was opened.
     fn rewire(&mut self) {
         self.follow_settings();
-        self.open_missing();
+        self.receivers.meet((self.now)());
+        self.want_widths();
     }
 
     /// Mixes the block that is due and writes the six transmitters. Gives the time to wait before the next pass.
     fn mix_block(&mut self) -> Duration {
-        let frame_count = frames(&mut self.receivers, &mut self.lead, Instant::now());
+        let frame_count = frames(&mut self.receivers.each, &mut self.lead, (self.now)());
         if frame_count == 0 {
-            make_transmitters_when_none();
             return block_loop::wait_without_a_block(&self.pace);
         }
-        let blocks = self.read_blocks(frame_count);
-        let widths: Vec<Option<usize>> = self.receivers.iter().map(Receiver::channels).collect();
-        let (bus_widths, master_widths) = output_widths(&lock(rack()), &widths);
-        let slot_width = |slot: usize| if slot < 4 { bus_widths[slot] } else { master_widths[slot - 4] };
-        let transmitters: Vec<Arc<MxlFlow>> = (0..6).map(|slot| ensure_out(slot, slot_width(slot))).collect();
-        let mut buses: Blocks = (0..6).map(|slot| vec![vec![0.0; frame_count]; slot_width(slot)]).collect();
-        self.mix(&blocks, &mut buses, (&bus_widths, &master_widths), frame_count);
-        for (transmitter, bus) in transmitters.iter().zip(&buses) {
-            wbs_mxl::write_planar(transmitter, bus);
-        }
+        let heard = self.mix(frame_count);
         // On the wall clock (no receiver runs) a pass each 5 milliseconds is enough.
         // Sound in or out keeps the short pace; at rest one pass each 20 milliseconds.
-        let wait = self.pace.after(blocks.iter().any(|block| loud64(block)) || buses.iter().any(|bus| loud64(bus)), Instant::now());
+        let wait = self.pace.after(heard, (self.now)());
         if wait == MIXER_REST || self.lead.at().is_some() { wait } else { Duration::from_millis(5) }
-    }
-}
-
-/// Opens receiver `receiver_index` (0-7: the inputs, 8-9: the EXTERNALs) at its head and takes its label, or says in
-/// `problems` why not. A rate that is not the rack's is a problem, but the receiver is read all the same.
-fn open_receiver(receiver_index: usize, receiver: &mut Receiver, problems: &mut Vec<String>) {
-    let name = if receiver_index < 8 {
-        format!("INPUT {}", receiver_index % 4 + 1)
-    } else {
-        format!("EXTERNAL {}", ["A", "B"][receiver_index - 8])
-    };
-    match Reader::open(&receiver.source) {
-        Some(reader) if (1..=MAXIMUM_CHANNELS).contains(&reader.channels()) => {
-            if reader.rate() != RATE {
-                problems.push(format!("{name}: {} Hz (the bucket runs at 48 kHz)", reader.rate()));
-            }
-            receiver.cursor = reader.head().unwrap_or(0);
-            let label = reader.label();
-            let mut rack_state = lock(rack());
-            if receiver_index < 8 {
-                rack_state.mixers[receiver_index / 4].inputs[receiver_index % 4].label = label
-            } else {
-                rack_state.master[receiver_index - 8].external_label = label
-            }
-            drop(rack_state);
-            receiver.reader = Some(reader);
-        }
-        Some(reader) => problems.push(format!("{name}: {} channels (1 … {MAXIMUM_CHANNELS})", reader.channels())),
-        None => problems.push(format!("{name}: {} not found", receiver.source)),
-    }
-}
-
-/// Sets the error of each M457. The problems of the EXTERNALs go on the error of M457.2.
-fn set_errors(problems: &[Vec<String>; 3]) {
-    let mut rack_state = lock(rack());
-    for (mixer, mixer_problems) in rack_state.mixers.iter_mut().zip(problems) {
-        mixer.error = mixer_problems.join("; ");
-    }
-    if !problems[2].is_empty() {
-        let master_problems = problems[2].join("; ");
-        rack_state.mixers[1].error = if rack_state.mixers[1].error.is_empty() {
-            master_problems
-        } else {
-            format!("{}; {master_problems}", rack_state.mixers[1].error)
-        };
-    }
-}
-
-/// Makes the six transmitters, one channel each, while none is there. Why: the outputs are there also before the first
-/// block.
-fn make_transmitters_when_none() {
-    if lock(rack()).transmitters.iter().all(Option::is_none) {
-        for slot in 0..6 {
-            ensure_out(slot, 1);
-        }
     }
 }
 
 /// Gives the widths of the four buses (the widest input assigned to each) and of the two master channels. `widths` are
 /// the channel counts of the open receivers.
-fn output_widths(rack_state: &Rack, widths: &[Option<usize>]) -> (Vec<usize>, Vec<usize>) {
-    let bus_widths: Vec<usize> = (0..4)
-        .map(|slot| {
-            let (mixer_index, bus_index) = (slot / 2, slot % 2);
-            width(
-                (0..4)
-                    .filter(|&input_index| {
-                        let input = &rack_state.mixers[mixer_index].inputs[input_index];
-                        if bus_index == 0 { input.assigned_to_first_bus } else { input.assigned_to_second_bus }
-                    })
-                    .filter_map(|input_index| widths[mixer_index * 4 + input_index]),
-            )
-        })
-        .collect();
-    let master_widths: Vec<usize> = (0..2)
-        .map(|bus_index| {
-            if rack_state.master[bus_index].plays_external {
-                widths[8 + bus_index].unwrap_or(1)
-            } else {
-                bus_widths[bus_index].max(bus_widths[2 + bus_index])
-            }
-        })
-        .collect();
-    (bus_widths, master_widths)
+fn output_widths(rack_state: &Rack, widths: &[Option<usize>; MOST_RECEIVERS]) -> [usize; 6] {
+    let mut wanted = [1; 6];
+    for (slot, bus_width) in wanted.iter_mut().enumerate().take(4) {
+        let inputs = rack_state.mixers[slot / 2].inputs.iter().zip(&widths[slot / 2 * 4..]);
+        let assigned = inputs.filter(|(input, _)| if slot % 2 == 0 { input.assigned_to_first_bus } else { input.assigned_to_second_bus });
+        *bus_width = width(assigned.filter_map(|(_, channels)| *channels));
+    }
+    for (bus_index, channel) in rack_state.master.iter().enumerate() {
+        wanted[4 + bus_index] = if channel.plays_external { widths[8 + bus_index].unwrap_or(1) } else { wanted[bus_index].max(wanted[2 + bus_index]) };
+    }
+    wanted
 }
 
 /// Sets the width of each M457: that of its wider bus.
-fn set_mixer_widths(rack_state: &mut Rack, bus_widths: &[usize]) {
+fn set_mixer_widths(rack_state: &mut Rack, widths: &[usize; 6]) {
     for (mixer_index, mixer) in rack_state.mixers.iter_mut().enumerate() {
-        mixer.channels = bus_widths[mixer_index * 2].max(bus_widths[mixer_index * 2 + 1]);
+        mixer.channels = widths[mixer_index * 2].max(widths[mixer_index * 2 + 1]);
     }
 }
 
-/// Meters each input of one M457 after its SENSITIVITY, and adds it onto the two buses of the M457 along its ramps.
-fn mix_inputs(rack_state: &mut Rack, mixer_index: usize, blocks: &[Vec<Vec<f64>>], buses: &mut Blocks, step: f64, frame_count: usize) {
+/// Meters each input of one M457 after its SENSITIVITY, and adds it onto the two buses of the M457 along its ramps. A
+/// flow that opens now is silent, and its meter falls. `pace` is the step of the ramps and the frame count.
+fn mix_inputs(rack_state: &mut Rack, mixer_index: usize, blocks: &Blocks, buses: &mut Buses, pace: (f64, usize), scratch: &mut Scratch) {
+    let (step, frame_count) = pace;
     for (input_index, input) in rack_state.mixers[mixer_index].inputs.iter_mut().enumerate() {
-        let block = &blocks[mixer_index * 4 + input_index];
-        if block.is_empty() {
+        let Some(block) = blocks[mixer_index * 4 + input_index] else {
             input.peak.clear();
+            continue;
+        };
+        if block.is_empty() {
+            input.peak.iter_mut().for_each(|held_peak| hold_peak(held_peak, std::iter::empty(), frame_count, RATE_HERTZ));
             continue;
         }
         let sensitivity = sensitivity_gain(input.sensitivity_decibels);
-        let trimmed: Vec<Vec<f32>> =
-            block.iter().map(|channel| channel.iter().map(|sample| (sample * sensitivity) as f32).collect()).collect();
-        peaks(&trimmed, &mut input.peak);
+        input.peak.resize(block.len(), 0.0);
+        for (held_peak, channel) in input.peak.iter_mut().zip(block) {
+            hold_peak(held_peak, channel.iter().map(|sample| (f64::from(*sample) * sensitivity) as f32), frame_count, RATE_HERTZ);
+        }
         let targets = input.target();
         for bus_index in 0..2 {
-            let gains = ramp(&mut input.ramp_gains[bus_index], targets[bus_index], step, frame_count);
+            ramp(&mut scratch.gains, &mut input.ramp_gains[bus_index], targets[bus_index], step, frame_count);
             if targets[bus_index] > 0.0 || input.ramp_gains[bus_index] > 1e-6 {
-                add_into(&mut buses[mixer_index * 2 + bus_index], block, &gains);
+                add_into(buses[mixer_index * 2 + bus_index], block, &scratch.gains);
             }
         }
     }
 }
 
 /// Adds the source of master channel `bus_index` (its EXTERNAL, or the sum of that bus of both M457s) into its output,
-/// along the ramp of its MASTER LEVEL. `shape` is the width and the frame count of the channel.
-fn mix_master(rack_state: &mut Rack, bus_index: usize, blocks: &[Vec<Vec<f64>>], buses: &mut Blocks, shape: (usize, usize), step: f64) {
-    let (width, frame_count) = shape;
-    let source: Vec<Vec<f64>> = if rack_state.master[bus_index].plays_external {
-        blocks[8 + bus_index].clone()
-    } else {
-        let mut summed = vec![vec![0.0; frame_count]; width];
-        let ones = vec![1.0; frame_count];
-        add_into(&mut summed, &buses[bus_index], &ones);
-        add_into(&mut summed, &buses[2 + bus_index], &ones);
-        summed
-    };
+/// along the ramp of its MASTER LEVEL. `pace` is the step of the ramp and the frame count.
+fn mix_master(rack_state: &mut Rack, bus_index: usize, blocks: &Blocks, buses: &mut Buses, pace: (f64, usize), scratch: &mut Scratch) {
+    let (step, frame_count) = pace;
+    let Scratch { gains, summed } = scratch;
     let channel = &mut rack_state.master[bus_index];
-    let target = level_gain(channel.level_decibels);
-    let gains = ramp(&mut channel.ramp_gain, target, step, frame_count);
-    add_into(&mut buses[4 + bus_index], &source, &gains);
+    ramp(gains, &mut channel.ramp_gain, level_gain(channel.level_decibels), step, frame_count);
+    if channel.plays_external {
+        add_into(buses[4 + bus_index], blocks[8 + bus_index].unwrap_or_default(), gains);
+        return;
+    }
+    let summed = summed.silent(buses[4 + bus_index].len(), frame_count);
+    for bus in [&buses[bus_index], &buses[2 + bus_index]] {
+        for (sum, samples) in summed.iter_mut().zip(bus.iter()) {
+            sum.iter_mut().zip(samples).for_each(|(sum, sample)| *sum += sample);
+        }
+    }
+    add_into(buses[4 + bus_index], summed, gains);
 }
 
 /// Sets the held peaks of the four buses and of the two master channels.
-fn set_bus_meters(rack_state: &mut Rack, buses: &[Vec<Vec<f64>>]) {
-    for (slot, bus) in buses.iter().enumerate().take(4) {
-        peaks(&as_single_precision(bus), &mut rack_state.mixers[slot / 2].peak[slot % 2]);
-    }
-    for bus_index in 0..2 {
-        peaks(&as_single_precision(&buses[4 + bus_index]), &mut rack_state.master[bus_index].peak);
+fn set_bus_meters(rack_state: &mut Rack, buses: &Buses) {
+    for (slot, bus) in buses.iter().enumerate() {
+        let held = if slot < 4 { &mut rack_state.mixers[slot / 2].peak[slot % 2] } else { &mut rack_state.master[slot - 4].peak };
+        peaks_of_double_samples(bus, held);
     }
 }
 
-/// Runs the rack on this thread: each pass opens the receivers again after each change (and each second while one is
-/// missing), mixes each M457 onto its buses, the buses or EXTERNAL onto the master, and writes the six transmitters.
-/// It never returns.
+/// Runs the rack on this thread: each pass takes the receivers that were opened, mixes each M457 onto its buses, the buses
+/// or EXTERNAL onto the master, and writes the six transmitters. It never returns.
 ///
 /// Why: one thread for the whole rack keeps the buses and the master on the same samples. A receiver that runs
 /// in real time is the clock; with none, the wall clock is the clock (`frames`). The two steps are those of wbs_rackio
 /// `BlockWorker`; the loop is not `block_loop::run`, which would give this thread real-time priority, and this rack
-/// runs at ordinary priority.
+/// runs at ordinary priority. It is an audio thread all the same: wbs_mxl leaves its file work to another thread.
 pub(crate) fn worker() {
-    let mut worker = Worker::new();
+    let mut worker = Worker::new(Instant::now, Opener::start("premix-open", MOST_RECEIVERS, RackClerk::default()));
+    real_time::declare_audio_thread();
     loop {
         let wait = worker.pass();
         std::thread::sleep(wait);
     }
 }
 
+/// The recorded blocks of a run.
 #[cfg(test)]
-mod tests {
+#[path = "recording_tests.rs"]
+pub(crate) mod recording_tests;
+
+/// The proof that a warm pass allocates nothing and opens no file, and what comes later.
+#[cfg(test)]
+#[path = "allocation_tests.rs"]
+mod allocation_tests;
+
+#[cfg(test)]
+pub(crate) mod tests {
     use super::*;
     use std::sync::atomic::Ordering;
+    use std::sync::{Arc, Mutex, MutexGuard};
+    use wbs_mxl::{engine, MxlFlow};
+    use wbs_rackio::Reader;
+
+    /// Keeps the one rack and its transmitters for one test at a time.
+    pub(crate) fn rack_in_use() -> MutexGuard<'static, ()> {
+        static IN_USE: Mutex<()> = Mutex::new(());
+        lock(&IN_USE)
+    }
 
     /// The first input is fed by the output of the pre-mixer itself: the output runs on, in real time, with and
     /// without another input (Ward-Beck-Audio-Tap#52).
@@ -462,7 +276,7 @@ mod tests {
         let (output, source) = (flow("out"), flow("src"));
         let mut receivers: Vec<Receiver> = [&output, &source]
             .iter()
-            .map(|test_flow| Receiver { source: test_flow.flow_id.clone(), reader: Some(Reader::Own((*test_flow).clone())), cursor: 0 })
+            .map(|test_flow| Receiver::of(Reader::Own((*test_flow).clone())))
             .collect();
         let start = Instant::now();
         let mut lead = Lead::new(48000, start);
@@ -474,8 +288,7 @@ mod tests {
             }
             let frame_count = frames(&mut receivers, &mut lead, start + Duration::from_millis(5 * step_number));
             for receiver in receivers.iter_mut() {
-                let available = receiver.available().min(frame_count);
-                receiver.cursor = (receiver.cursor + available) % 480_000;
+                receiver.take(frame_count);
             }
             if frame_count > 0 {
                 wbs_mxl::write_planar(&output, &[vec![0.0; frame_count]]);
@@ -493,17 +306,21 @@ mod tests {
         const FRAMES: usize = 480;
         // The rings of a test are in a folder of its own (wbs_log::test_folder), not in one that two programs share.
         std::env::remove_var("WBS_SHM_BASE");
+        let _alone = rack_in_use();
+        *lock(rack()) = Rack::new();
         let media = engine();
         let id = "wbs-premix-test-input";
-        let source = Arc::new(MxlFlow::new(&media.shared_memory_base_folder(), &media.domain_id(), id, id, RATE, 1, 480_000, 256, "rack"));
+        let source = Arc::new(MxlFlow::new(&media.shared_memory_base_folder(), &media.domain_id(), id, id, RATE_HERTZ, 1, 480_000, 256, "rack"));
         source.birth();
         source.set_clock_locked(false);
         wbs_mxl::register_flow(source.clone());
         lock(rack()).mixers[0].inputs[0].flow = id.into();
         RECEIVER_REVISION.fetch_add(1, Ordering::AcqRel);
-        let mut worker = Worker::new();
-        // A clock from the future gives no frames: the first pass only opens the input and makes the transmitters.
-        worker.lead = Lead::new(RATE, Instant::now() + Duration::from_secs(60));
+        let mut worker = Worker::new(Instant::now, Opener::new(MOST_RECEIVERS));
+        // A clock from the future gives no frames: the first passes only ask for the input and take it.
+        worker.lead = Lead::new(RATE_HERTZ, Instant::now() + Duration::from_secs(60));
+        worker.pass();
+        worker.receivers.opener.desk().look(Instant::now(), &mut RackClerk::default());
         worker.pass();
         let transmitters: Vec<Arc<MxlFlow>> = lock(rack()).transmitters.iter().flatten().cloned().collect();
         assert_eq!(transmitters.len(), 6);
@@ -513,7 +330,7 @@ mod tests {
         }
         let samples: Vec<f64> = (0..FRAMES).map(|frame| 0.5 * (frame + 1) as f64 / FRAMES as f64).collect();
         source.write_planar(std::slice::from_ref(&samples));
-        worker.lead = Lead::new(RATE, Instant::now() - Duration::from_millis(200));
+        worker.lead = Lead::new(RATE_HERTZ, Instant::now() - Duration::from_millis(200));
 
         worker.pass();
 
@@ -539,10 +356,10 @@ mod tests {
     #[test]
     fn without_an_input_no_part_of_a_sample_is_lost() {
         let start = Instant::now();
-        let mut lead = Lead::new(RATE, start);
+        let mut lead = Lead::new(RATE_HERTZ, start);
         let pass = Duration::from_micros(5063);
         let all: usize = (1..=10_000).map(|pass_number| frames(&mut [], &mut lead, start + pass * pass_number)).sum();
-        let wanted_frames = (pass.as_secs_f64() * 10_000.0 * RATE as f64) as usize;
+        let wanted_frames = (pass.as_secs_f64() * 10_000.0 * f64::from(RATE_HERTZ)) as usize;
         assert!(all.abs_diff(wanted_frames) <= 1, "{all} of {wanted_frames}");
     }
 }
