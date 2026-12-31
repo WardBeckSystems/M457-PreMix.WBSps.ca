@@ -1,4 +1,4 @@
-# Test results: PreMix.WBSps.ca
+# Test results: SUB MODULE - PreMix.WBSps.ca
 
 Written by a real run of the tests (tools/proofs.mjs, format 1). Do not edit. A result counts only while its fingerprint matches the files; a skipped check is not a pass.
 
@@ -6,10 +6,10 @@ Written by a real run of the tests (tools/proofs.mjs, format 1). Do not edit. A 
 
 | Check | Result | Date (UTC) | Fingerprint | XTM commit | Note |
 |---|---|---|---|---|---|
-| api | SKIPPED | 2026-12-26T18:23:42Z | 332b53f86e51 | e5939b927b | --no-api |
-| checks | SKIPPED | 2026-12-26T18:23:42Z | 332b53f86e51 | e5939b927b | none listed |
-| golden | PASS | 2026-12-26T18:23:42Z | 332b53f86e51 | e5939b927b | 1 view(s) as stored |
-| links | PASS | 2026-12-26T18:23:42Z | 332b53f86e51 | e5939b927b | 4 pages, 30 links, external skipped |
-| rust | SKIPPED | 2026-12-26T18:23:42Z | 332b53f86e51 | e5939b927b | --no-rust |
+| api | SKIPPED | 2026-12-31T19:34:13Z | 0652c6c7b7f2 | d7595f9c86 | --no-api |
+| checks | SKIPPED | 2026-12-31T23:39:12Z | 0652c6c7b7f2 | 882f8b4890 | none listed |
+| golden | PASS | 2026-12-31T23:39:12Z | 0652c6c7b7f2 | 882f8b4890 | 1 view(s) as stored |
+| links | PASS | 2026-12-31T23:39:12Z | 0652c6c7b7f2 | 882f8b4890 | 5 pages (built-in check: relative paths; no anchors, no outside hosts) |
+| rust | SKIPPED | 2026-12-31T19:34:13Z | 0652c6c7b7f2 | d7595f9c86 | --no-rust |
 
 Tool versions of the last run: {"node":"24.11","chrome":"159","vite":"8.3.8"}
