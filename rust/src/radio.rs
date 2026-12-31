@@ -205,7 +205,8 @@ fn restore_one(instance: usize, body: &Map<String, Value>) {
 /// Gives the devices of the ten M450 for GET /api/plugins.
 pub fn devices() -> Vec<wbs_plugin::Device> {
     (0..INSTANCES).map(|instance| {
-        let state = lock(radio(instance));
+        // The audio thread waits for this lock: it is held for the copy only.
+        let state = lock(radio(instance)).clone();
         wbs_plugin::Device {
             id: if instance == 0 { "M450".into() } else { format!("M450.{}", instance + 1) },
             label: format!("M450 RADIO MIXER {}", instance + 1),
