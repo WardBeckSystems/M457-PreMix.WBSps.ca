@@ -20,25 +20,30 @@
 //! the log.
 //!
 //! Files: this file holds the state of the rack and the flow ids. mix.rs has the gain laws. worker.rs is the audio
-//! thread. api.rs answers /api/premix (its API (application programming interface)). types.rs and body.rs are the
-//! typed reply and POST body (their JSON (JavaScript Object Notation) Schemas in schema/ give the face of the XTM
-//! (Ward-Beck XTM console) its types, XTM.WBSps.ca#22). store.rs keeps premix.json. plugin.rs plugs it all into the
-//! Tap.
+//! thread, receivers.rs its inputs, and clerk.rs its work with files, on another thread. radio.rs is the M450 and
+//! radio_worker.rs its audio threads. api.rs answers /api/premix (its API (application programming interface)).
+//! types.rs and body.rs are the typed reply and POST body (their JSON (JavaScript Object Notation) Schemas in schema/
+//! give the face of the XTM (Ward-Beck XTM console) its types, XTM.WBSps.ca#22). store.rs keeps premix.json. plugin.rs
+//! plugs it all into the Tap.
 
 mod api;
 #[cfg(test)]
 mod api_tests;
 pub mod body;
+mod clerk;
 mod mix;
 mod plugin;
 pub mod radio;
+mod radio_worker;
+mod receivers;
 mod mix_manifest;
 mod store;
 mod worker;
 pub mod types;
 pub use api::{devices, post, status};
-/// The sample rate of the rack and the time of its gain ramp, for radio.rs. Why: one number for both workers.
+/// The sample rate of the rack, hertz. Why: an input at another rate is reported as an error. One number for both workers.
 pub(crate) const RATE_HERTZ: u32 = 48000;
+/// The time constant of the gain ramp, seconds. Why: a turn of a knob must never make a click.
 pub(crate) const RAMP_SECONDS_SETTING: f64 = 0.01;
 pub use mix::{add_into, level_gain, sensitivity_gain, width};
 pub use plugin::plug;
@@ -95,7 +100,7 @@ impl Input {
             level_decibels: 0.0,
             assigned_to_first_bus: true,
             assigned_to_second_bus: false,
-            peak: Vec::new(),
+            peak: room_for_peaks(),
             ramp_gains: [0.0; 2],
         }
     }
@@ -135,6 +140,13 @@ struct Rack {
     master: [MasterChannelState; 2],
     /// The six transmitters: M457 A, B, M457.2 A, B, MASTER A, B.
     transmitters: [Option<Arc<MxlFlow>>; 6],
+    /// The channels that each transmitter must have. The worker says it, and the opener thread makes them (clerk.rs).
+    wanted_widths: [usize; 6],
+}
+
+/// Gives an empty list of held peaks with room for the widest flow. Why: the audio thread then never makes it longer.
+pub(crate) fn room_for_peaks() -> Vec<f32> {
+    Vec::with_capacity(wbs_rackio::MAXIMUM_CHANNELS)
 }
 
 /// Gives the rack, and makes it as the modules start on the first call.
@@ -148,16 +160,16 @@ impl Rack {
     ///
     /// Why: `rack()` makes the one rack from it, and the tests make their own.
     fn new() -> Rack {
-        let mixer = || Mixer { inputs: std::array::from_fn(|_| Input::new()), peak: Default::default(), channels: 1, error: String::new() };
+        let mixer = || Mixer { inputs: std::array::from_fn(|_| Input::new()), peak: [room_for_peaks(), room_for_peaks()], channels: 1, error: String::new() };
         let master_channel = || MasterChannelState {
             plays_external: false,
             external_flow: String::new(),
             external_label: String::new(),
             level_decibels: 0.0,
-            peak: Vec::new(),
+            peak: room_for_peaks(),
             ramp_gain: 0.0,
         };
-        Rack { mixers: [mixer(), mixer()], master: [master_channel(), master_channel()], transmitters: Default::default() }
+        Rack { mixers: [mixer(), mixer()], master: [master_channel(), master_channel()], transmitters: Default::default(), wanted_widths: [1; 6] }
     }
 }
 

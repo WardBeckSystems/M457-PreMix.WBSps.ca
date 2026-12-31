@@ -12,19 +12,16 @@
 //!
 //! Ten of them fill the bucket (user, 2026-12-22: "this is amazing now put 10 of them in the rack", "bucket"). GET /api/radiomix gives `{radios: [ten states]}`
 //! (each with its `n`, 1 ... 10, and the state and the peaks). POST /api/radiomix: `{n: 1 ... 10, input: "a"|"b", level_db, m1, m2, phone, flow_a, flow_b}`.
-//! One thread each (`radio_loop`) reads the two flows and writes the three outputs (wbs-radiomix-<n>-m1, -m2, -phone). The states are kept in radiomix.json
+//! One thread each (radio_worker.rs) reads the two flows and writes the three outputs (wbs-radiomix-<n>-m1, -m2, -phone). The states are kept in radiomix.json
 //! next to the Tap's log, an array of ten.
 
-use crate::mix::{add_into, level_gain, width};
-use crate::worker::{as_single_precision, frames, ramp, Receiver};
-use crate::{LEVEL_RANGE, RATE_HERTZ, RAMP_SECONDS_SETTING};
+use crate::radio_worker::radio_loop;
+use crate::{room_for_peaks, LEVEL_RANGE};
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
-use wbs_mxl::{engine, MxlFlow};
-use wbs_rackio::lead::Lead;
-use wbs_rackio::{lock, peaks, Reader, MAXIMUM_CHANNELS, RING_SECONDS};
+use wbs_mxl::MxlFlow;
+use wbs_rackio::lock;
 
 /// How many M450 fill the bucket.
 pub const INSTANCES: usize = 10;
@@ -37,7 +34,7 @@ pub fn output_id(instance: usize, slot: usize) -> String {
 }
 
 /// Gives the label of output `slot` of M450 `instance`, as the flow lists show it.
-fn output_label(instance: usize, slot: usize) -> String {
+pub(crate) fn output_label(instance: usize, slot: usize) -> String {
     format!("M450 RADIO MIXER {} {}", instance + 1, OUTPUT_NAMES[slot].to_uppercase())
 }
 
@@ -62,6 +59,8 @@ pub(crate) struct Radio {
     /// Increases on each change of a flow. Why: the worker then opens the receivers again.
     pub revision: u64,
     pub transmitters: [Option<Arc<MxlFlow>>; 3],
+    /// The channels that the outputs must have. The worker says it, and the opener thread makes them.
+    pub wanted_width: usize,
 }
 
 /// Gives the state of M450 `instance` (counted from 0).
@@ -71,8 +70,8 @@ pub(crate) fn radio(instance: usize) -> &'static Mutex<Radio> {
         (0..INSTANCES).map(|_| {
         Mutex::new(Radio {
             first_input_flow: String::new(), second_input_flow: String::new(), first_input_label: String::new(), second_input_label: String::new(), picks_second_input: false, level_decibels: 0.0,
-            feeds_first_output: true, feeds_second_output: false, phone: false, peak_input: Vec::new(), peak_first_output: Vec::new(), peak_second_output: Vec::new(), peak_phone: Vec::new(),
-            error: String::new(), revision: 1, transmitters: Default::default(),
+            feeds_first_output: true, feeds_second_output: false, phone: false, peak_input: room_for_peaks(), peak_first_output: room_for_peaks(), peak_second_output: room_for_peaks(), peak_phone: room_for_peaks(),
+            error: String::new(), revision: 1, transmitters: Default::default(), wanted_width: 1,
         })
         }).collect()
     })[instance]
@@ -140,6 +139,11 @@ fn post_one(instance: usize, body: &Map<String, Value>) -> Result<(), String> {
         }
         if next.first_input_flow != state.first_input_flow || next.second_input_flow != state.second_input_flow {
             next.revision += 1;
+        }
+        let state = &mut *state;
+        // The lists of the meters stay: they have the room that the audio thread needs.
+        for (kept, copied) in [(&mut state.peak_input, &mut next.peak_input), (&mut state.peak_first_output, &mut next.peak_first_output), (&mut state.peak_second_output, &mut next.peak_second_output), (&mut state.peak_phone, &mut next.peak_phone)] {
+            std::mem::swap(kept, copied);
         }
         *state = next;
     }
@@ -214,139 +218,11 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
     }).collect()
 }
 
-/// Gives output `slot` of M450 `instance` with `channel_count` channels, made again when the width changes.
-fn ensure_out(instance: usize, slot: usize, channel_count: usize) -> Arc<MxlFlow> {
-    let mut state = lock(radio(instance));
-    if let Some(transmitter) = &state.transmitters[slot] {
-        if transmitter.channel_count == channel_count {
-            return transmitter.clone();
-        }
-        wbs_mxl::unregister_flow(&transmitter.flow_id);
-        transmitter.close();
-    }
-    let media_engine = engine();
-    let transmitter = Arc::new(MxlFlow::new(
-        &media_engine.shared_memory_base_folder(), &media_engine.domain_id(), &output_id(instance, slot), &output_label(instance, slot), RATE_HERTZ, channel_count, RATE_HERTZ as usize * RING_SECONDS, 256, "rack",
-    ));
-    wbs_mxl::register_flow(transmitter.clone());
-    wbs_log::information("radiomix", &format!("writing {} ({channel_count} ch)", output_id(instance, slot)));
-    state.transmitters[slot] = Some(transmitter.clone());
-    transmitter
-}
-
 /// Restores the state and starts the thread. Why: lib.rs `start` calls it once.
 pub(crate) fn start() {
     restore();
     for instance in 0..INSTANCES {
         std::thread::Builder::new().name(format!("radiomix-{}", instance + 1)).spawn(move || radio_loop(instance)).ok();
-    }
-}
-
-/// The loop of M450 `instance` (counted from 0): reads INPUT A and INPUT B, takes the picked one, and writes M1, M2 and PHONE.
-fn radio_loop(instance: usize) {
-    let mut receivers: [Receiver; 2] = [Receiver { source: String::new(), reader: None, cursor: 0 }, Receiver { source: String::new(), reader: None, cursor: 0 }];
-    let mut revision = 0u64;
-    let mut last_try = Instant::now() - Duration::from_secs(10);
-    let mut lead = Lead::new(RATE_HERTZ, Instant::now());
-    let step = 1.0 - (-1.0 / (RAMP_SECONDS_SETTING * RATE_HERTZ as f64)).exp();
-    let mut ramp_gains = [0.0f64; 3];
-    loop {
-        let (wanted, revision_now) = {
-            let state = lock(radio(instance));
-            ([state.first_input_flow.clone(), state.second_input_flow.clone()], state.revision)
-        };
-        if revision_now != revision {
-            revision = revision_now;
-            for (receiver, flow) in receivers.iter_mut().zip(&wanted) {
-                if receiver.source != *flow {
-                    *receiver = Receiver { source: flow.clone(), reader: None, cursor: 0 };
-                }
-            }
-            last_try = Instant::now() - Duration::from_secs(10);
-        }
-        if receivers.iter().any(|receiver| !receiver.source.is_empty() && receiver.reader.is_none()) && last_try.elapsed() >= Duration::from_secs(1) {
-            last_try = Instant::now();
-            let mut problems: Vec<String> = Vec::new();
-            for (index, receiver) in receivers.iter_mut().enumerate() {
-                if receiver.source.is_empty() || receiver.reader.is_some() {
-                    continue;
-                }
-                let name = ["INPUT A", "INPUT B"][index];
-                match Reader::open(&receiver.source) {
-                    Some(reader) if (1..=MAXIMUM_CHANNELS).contains(&reader.channels()) => {
-                        if reader.rate() != RATE_HERTZ {
-                            problems.push(format!("{name}: {} Hz (the bucket runs at 48 kHz)", reader.rate()));
-                        }
-                        receiver.cursor = reader.head().unwrap_or(0);
-                        let label = reader.label();
-                        let mut state = lock(radio(instance));
-                        if index == 0 { state.first_input_label = label } else { state.second_input_label = label }
-                        drop(state);
-                        receiver.reader = Some(reader);
-                    }
-                    Some(reader) => problems.push(format!("{name}: {} channels (1 ... {MAXIMUM_CHANNELS})", reader.channels())),
-                    None => problems.push(format!("{name}: {} not found", receiver.source)),
-                }
-            }
-            lock(radio(instance)).error = problems.join("; ");
-        }
-        let frame_count = frames(&mut receivers, &mut lead, Instant::now());
-        if frame_count == 0 {
-            if lock(radio(instance)).transmitters.iter().all(Option::is_none) {
-                for slot in 0..3 {
-                    ensure_out(instance, slot, 1);
-                }
-            }
-            std::thread::sleep(Duration::from_millis(5));
-            continue;
-        }
-        let blocks: Vec<Vec<Vec<f64>>> = receivers
-            .iter_mut()
-            .map(|receiver| {
-                if receiver.reader.is_none() {
-                    return Vec::new();
-                }
-                let available = receiver.available().min(frame_count);
-                let mut block = receiver.take(available);
-                for channel in &mut block {
-                    channel.resize(frame_count, 0.0);
-                }
-                block
-            })
-            .collect();
-        let (picks_second_input, level, feeds_first_output, feeds_second_output, phone) = {
-            let state = lock(radio(instance));
-            (state.picks_second_input, state.level_decibels, state.feeds_first_output, state.feeds_second_output, state.phone)
-        };
-        let picked = &blocks[usize::from(picks_second_input)];
-        let channels = width(std::iter::once(picked.len()));
-        let level_target = level_gain(level);
-        let transmitters: Vec<Arc<MxlFlow>> = (0..3).map(|slot| ensure_out(instance, slot, channels)).collect();
-        let mut outputs: Vec<Vec<Vec<f64>>> = (0..3).map(|_| vec![vec![0.0; frame_count]; channels]).collect();
-        if !picked.is_empty() {
-            for (slot, on) in [(0, feeds_first_output), (1, feeds_second_output)] {
-                let gains = ramp(&mut ramp_gains[slot], if on { level_target } else { 0.0 }, step, frame_count);
-                if on || ramp_gains[slot] > 1e-6 {
-                    add_into(&mut outputs[slot], picked, &gains);
-                }
-            }
-            // PHONE hears the picked input before the knob
-            let gains = ramp(&mut ramp_gains[2], if phone { 1.0 } else { 0.0 }, step, frame_count);
-            if phone || ramp_gains[2] > 1e-6 {
-                add_into(&mut outputs[2], picked, &gains);
-            }
-        }
-        {
-            let mut state = lock(radio(instance));
-            peaks(&as_single_precision(picked), &mut state.peak_input);
-            peaks(&as_single_precision(&outputs[0]), &mut state.peak_first_output);
-            peaks(&as_single_precision(&outputs[1]), &mut state.peak_second_output);
-            peaks(&as_single_precision(&outputs[2]), &mut state.peak_phone);
-        }
-        for (transmitter, output) in transmitters.iter().zip(&outputs) {
-            wbs_mxl::write_planar(transmitter, output);
-        }
-        std::thread::sleep(Duration::from_millis(2));
     }
 }
 

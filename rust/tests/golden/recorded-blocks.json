@@ -1,0 +1,35 @@
+{
+  "patched": {
+    "flows": {
+      "wbs-premix-m457-2-a": "38400 frames f78f4e103072de1e",
+      "wbs-premix-m457-2-b": "41280 frames 99cf309e84585b28",
+      "wbs-premix-m457-a": "38400 frames c735e5330393bed1",
+      "wbs-premix-m457-b": "38400 frames af39b865924d4396",
+      "wbs-premix-master-a": "38400 frames fe697414d0e40ba5",
+      "wbs-premix-master-b": "38400 frames 9aef397a275596c8"
+    },
+    "status": "{\"mixers\":{\"M457\":{\"id\":\"M457\",\"inputs\":[{\"flow\":\"test-premix-source-1\",\"label\":\"NAME test-premix-source-1\",\"sens_db\":0.0,\"level_db\":0.0,\"a\":true,\"b\":false,\"dbfs\":[-20.1]},{\"flow\":\"test-premix-source-2\",\"label\":\"NAME test-premix-source-2\",\"sens_db\":6.0,\"level_db\":-3.0,\"a\":true,\"b\":true,\"dbfs\":[-8.0,-8.0]},{\"flow\":\"\",\"label\":\"\",\"sens_db\":0.0,\"level_db\":0.0,\"a\":true,\"b\":false,\"dbfs\":[]},{\"flow\":\"test-premix-source-3\",\"label\":\"NAME test-premix-source-3\",\"sens_db\":-10.0,\"level_db\":4.0,\"a\":false,\"b\":true,\"dbfs\":[-20.5,-20.5,-20.5,-20.5,-20.5,-20.5]}],\"out_a\":\"wbs-premix-m457-a\",\"out_b\":\"wbs-premix-m457-b\",\"a_dbfs\":[-8.5,-11.0],\"b_dbfs\":[-7.5,-7.4,-16.5,-16.5,-16.5,-16.5],\"channels\":6,\"error\":\"\"},\"M457.2\":{\"id\":\"M457.2\",\"inputs\":[{\"flow\":\"test-premix-source-4\",\"label\":\"NAME test-premix-source-4\",\"sens_db\":0.0,\"level_db\":-60.0,\"a\":true,\"b\":true,\"dbfs\":[-8.0]},{\"flow\":\"test-premix-source-2\",\"label\":\"NAME test-premix-source-2\",\"sens_db\":1.5,\"level_db\":-6.0,\"a\":true,\"b\":false,\"dbfs\":[-12.5,-12.5]},{\"flow\":\"\",\"label\":\"\",\"sens_db\":0.0,\"level_db\":0.0,\"a\":true,\"b\":false,\"dbfs\":[]},{\"flow\":\"\",\"label\":\"\",\"sens_db\":0.0,\"level_db\":0.0,\"a\":true,\"b\":false,\"dbfs\":[]}],\"out_a\":\"wbs-premix-m457-2-a\",\"out_b\":\"wbs-premix-m457-2-b\",\"a_dbfs\":[-18.5,-18.5],\"b_dbfs\":[-120.0],\"channels\":2,\"error\":\"\"}},\"master\":{\"a\":{\"source\":\"mix\",\"ext\":\"\",\"ext_label\":\"\",\"level_db\":-2.0,\"dbfs\":[-8.2,-10.0],\"out_flow\":\"wbs-premix-master-a\",\"out_label\":\"M457A MASTER A\"},\"b\":{\"source\":\"ext\",\"ext\":\"test-premix-source-5\",\"ext_label\":\"NAME test-premix-source-5\",\"level_db\":0.0,\"dbfs\":[-6.0,-6.1],\"out_flow\":\"wbs-premix-master-b\",\"out_label\":\"M457A MASTER B\"}},\"sens_range\":[-15.0,15.0],\"level_range\":[-60.0,10.0]}"
+  },
+  "moved": {
+    "flows": {
+      "wbs-premix-m457-2-a": "86304 frames ecd64f3f930dbc88",
+      "wbs-premix-m457-2-b": "89184 frames 3461dbd741aeef46",
+      "wbs-premix-m457-a": "86304 frames bbfe826a842ed6ba",
+      "wbs-premix-m457-b": "86304 frames 892547df61285871",
+      "wbs-premix-master-a": "86304 frames 91e308b7ffa45c03",
+      "wbs-premix-master-b": "86304 frames 6e19c99c50854788"
+    },
+    "status": "{\"mixers\":{\"M457\":{\"id\":\"M457\",\"inputs\":[{\"flow\":\"test-premix-source-1\",\"label\":\"NAME test-premix-source-1\",\"sens_db\":0.0,\"level_db\":-10.0,\"a\":true,\"b\":false,\"dbfs\":[-20.1]},{\"flow\":\"test-premix-source-2\",\"label\":\"NAME test-premix-source-2\",\"sens_db\":-4.0,\"level_db\":-3.0,\"a\":true,\"b\":false,\"dbfs\":[-18.0,-18.0]},{\"flow\":\"\",\"label\":\"\",\"sens_db\":0.0,\"level_db\":0.0,\"a\":true,\"b\":false,\"dbfs\":[]},{\"flow\":\"test-premix-source-3\",\"label\":\"NAME test-premix-source-3\",\"sens_db\":-10.0,\"level_db\":4.0,\"a\":false,\"b\":true,\"dbfs\":[-20.5,-20.5,-20.5,-20.6,-20.5,-20.5]}],\"out_a\":\"wbs-premix-m457-a\",\"out_b\":\"wbs-premix-m457-b\",\"a_dbfs\":[-18.7,-21.0],\"b_dbfs\":[-16.5,-16.5,-16.5,-16.6,-16.5,-16.5],\"channels\":6,\"error\":\"\"},\"M457.2\":{\"id\":\"M457.2\",\"inputs\":[{\"flow\":\"test-premix-source-4\",\"label\":\"NAME test-premix-source-4\",\"sens_db\":0.0,\"level_db\":3.0,\"a\":true,\"b\":true,\"dbfs\":[-8.0]},{\"flow\":\"test-premix-source-2\",\"label\":\"NAME test-premix-source-2\",\"sens_db\":1.5,\"level_db\":-6.0,\"a\":true,\"b\":false,\"dbfs\":[-12.5,-12.5]},{\"flow\":\"\",\"label\":\"\",\"sens_db\":0.0,\"level_db\":0.0,\"a\":true,\"b\":false,\"dbfs\":[]},{\"flow\":\"\",\"label\":\"\",\"sens_db\":0.0,\"level_db\":0.0,\"a\":true,\"b\":false,\"dbfs\":[]}],\"out_a\":\"wbs-premix-m457-2-a\",\"out_b\":\"wbs-premix-m457-2-b\",\"a_dbfs\":[-3.6,-18.5],\"b_dbfs\":[-5.0],\"channels\":2,\"error\":\"\"}},\"master\":{\"a\":{\"source\":\"mix\",\"ext\":\"\",\"ext_label\":\"\",\"level_db\":-60.0,\"dbfs\":[-19.9,-21.7],\"out_flow\":\"wbs-premix-master-a\",\"out_label\":\"M457A MASTER A\"},\"b\":{\"source\":\"ext\",\"ext\":\"test-premix-source-5\",\"ext_label\":\"NAME test-premix-source-5\",\"level_db\":0.0,\"dbfs\":[-6.0,-6.1],\"out_flow\":\"wbs-premix-master-b\",\"out_label\":\"M457A MASTER B\"}},\"sens_range\":[-15.0,15.0],\"level_range\":[-60.0,10.0]}"
+  },
+  "rewired": {
+    "flows": {
+      "wbs-premix-m457-2-a": "115200 frames 42581a0eeec1744a",
+      "wbs-premix-m457-2-b": "118080 frames cc7de7a325359528",
+      "wbs-premix-m457-a": "115200 frames 9b03d87cc70b564d",
+      "wbs-premix-m457-b": "28896 frames 5861756fa993e27b",
+      "wbs-premix-master-a": "28896 frames 8307d76c6dc0970d",
+      "wbs-premix-master-b": "28896 frames 5efc389a6668eeb1"
+    },
+    "status": "{\"mixers\":{\"M457\":{\"id\":\"M457\",\"inputs\":[{\"flow\":\"test-premix-source-5\",\"label\":\"NAME test-premix-source-5\",\"sens_db\":0.0,\"level_db\":-10.0,\"a\":true,\"b\":false,\"dbfs\":[-6.0,-6.1]},{\"flow\":\"test-premix-source-2\",\"label\":\"NAME test-premix-source-2\",\"sens_db\":-4.0,\"level_db\":-3.0,\"a\":true,\"b\":false,\"dbfs\":[-18.0,-18.1]},{\"flow\":\"\",\"label\":\"\",\"sens_db\":0.0,\"level_db\":0.0,\"a\":true,\"b\":false,\"dbfs\":[]},{\"flow\":\"\",\"label\":\"\",\"sens_db\":-10.0,\"level_db\":4.0,\"a\":false,\"b\":true,\"dbfs\":[]}],\"out_a\":\"wbs-premix-m457-a\",\"out_b\":\"wbs-premix-m457-b\",\"a_dbfs\":[-12.6,-12.4],\"b_dbfs\":[-23.6],\"channels\":2,\"error\":\"\"},\"M457.2\":{\"id\":\"M457.2\",\"inputs\":[{\"flow\":\"test-premix-source-4\",\"label\":\"NAME test-premix-source-4\",\"sens_db\":0.0,\"level_db\":3.0,\"a\":true,\"b\":true,\"dbfs\":[-8.0]},{\"flow\":\"test-premix-source-2\",\"label\":\"NAME test-premix-source-2\",\"sens_db\":1.5,\"level_db\":-6.0,\"a\":true,\"b\":false,\"dbfs\":[-12.6,-12.5]},{\"flow\":\"test-missing\",\"label\":\"\",\"sens_db\":0.0,\"level_db\":0.0,\"a\":true,\"b\":false,\"dbfs\":[]},{\"flow\":\"\",\"label\":\"\",\"sens_db\":0.0,\"level_db\":0.0,\"a\":true,\"b\":false,\"dbfs\":[]}],\"out_a\":\"wbs-premix-m457-2-a\",\"out_b\":\"wbs-premix-m457-2-b\",\"a_dbfs\":[-3.5,-18.5],\"b_dbfs\":[-5.0],\"channels\":2,\"error\":\"INPUT 3: test-missing not found\"}},\"master\":{\"a\":{\"source\":\"ext\",\"ext\":\"test-premix-source-3\",\"ext_label\":\"NAME test-premix-source-3\",\"level_db\":-60.0,\"dbfs\":[-27.0,-28.8,-120.0,-120.0,-120.0,-120.0],\"out_flow\":\"wbs-premix-master-a\",\"out_label\":\"M457A MASTER A\"},\"b\":{\"source\":\"mix\",\"ext\":\"test-premix-source-5\",\"ext_label\":\"NAME test-premix-source-5\",\"level_db\":0.0,\"dbfs\":[-5.0],\"out_flow\":\"wbs-premix-master-b\",\"out_label\":\"M457A MASTER B\"}},\"sens_range\":[-15.0,15.0],\"level_range\":[-60.0,10.0]}"
+  }
+}

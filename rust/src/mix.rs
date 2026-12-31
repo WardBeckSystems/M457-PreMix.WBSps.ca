@@ -26,10 +26,10 @@ pub fn width(input_channel_counts: impl Iterator<Item = usize>) -> usize {
 
 /// Adds `source` × `gains` (one gain for each sample) into `destination`. A narrower source goes on the first
 /// channels; a wider source is cut to the bus. Why: each input and each bus goes onto a bus this way.
-pub fn add_into(destination: &mut [Vec<f64>], source: &[Vec<f64>], gains: &[f64]) {
+pub fn add_into<Sample: Copy + Into<f64>>(destination: &mut [Vec<f64>], source: &[Vec<Sample>], gains: &[f64]) {
     for (destination_channel, source_channel) in destination.iter_mut().zip(source) {
         for ((output_sample, input_sample), gain) in destination_channel.iter_mut().zip(source_channel).zip(gains) {
-            *output_sample += input_sample * gain;
+            *output_sample += (*input_sample).into() * gain;
         }
     }
 }
