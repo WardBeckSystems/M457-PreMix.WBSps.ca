@@ -33,12 +33,12 @@ const decibelsText = (level: number) => (level <= -60 ? 'OFF' : `${level > 0 ? '
 
 /** Makes the SENSITIVITY knob of input `inputNumber`. Why: the face and the view (turn, wheel) need the same knob. */
 export const sensitivityKnob = (inputNumber: number, horizontalCentre: number): PanelKnob => ({
-  kind: 'knob', key: `s${inputNumber}`, label: `SENSITIVITY ${inputNumber}`, at: [horizontalCentre, 90], d: 10, min: -15, max: 15, step: 0.5, unit: 'dB',
+  kind: 'knob', key: `s${inputNumber}`, label: `SENSITIVITY ${inputNumber}`, at: [horizontalCentre, 90], diameter: 10, minimum: -15, maximum: 15, step: 0.5, unit: 'dB',
   scale: [[-15, '-15'], [0, '0'], [15, '+15']], fmt: decibelsText,
 });
 /** Makes the MIXER LEVEL knob of input `inputNumber`. Why: see `sensitivityKnob`. */
 export const levelKnob = (inputNumber: number, horizontalCentre: number): PanelKnob => ({
-  kind: 'knob', key: `l${inputNumber}`, label: `MIXER LEVEL ${inputNumber}`, at: [horizontalCentre, 58], d: 13, min: -60, max: 10, step: 0.5, unit: 'dB',
+  kind: 'knob', key: `l${inputNumber}`, label: `MIXER LEVEL ${inputNumber}`, at: [horizontalCentre, 58], diameter: 13, minimum: -60, maximum: 10, step: 0.5, unit: 'dB',
   scale: [[-60, 'OFF'], [-20, '-20'], [0, '0'], [10, '+10']], fmt: decibelsText,
 });
 
@@ -48,19 +48,19 @@ export const levelKnob = (inputNumber: number, horizontalCentre: number): PanelK
  * should be vertical and there are only 2 of them, I want 8").
  */
 const strip = (inputNumber: number, channel: number, horizontalCentre = STRIP / 2): PanelItem[] => [
-  { kind: 'text', at: [horizontalCentre, 123], s: `INPUT ${channel}`, size: 2.3 },
-  { kind: 'html', key: `in${inputNumber}`, at: [horizontalCentre, 113], w: 34 },
+  { kind: 'text', at: [horizontalCentre, 123], text: `INPUT ${channel}`, size: 2.3 },
+  { kind: 'html', key: `in${inputNumber}`, at: [horizontalCentre, 113], width: 34 },
   // A piece of masking tape below the source (user, 2026-12-07: "masking tape … after the red assignments").
-  { kind: 'html', key: `tape${inputNumber}`, at: [horizontalCentre, 101], w: 34 },
-  { kind: 'text', at: [horizontalCentre, 91], s: 'SEN · MIX', size: 2.3 },
-  { ...sensitivityKnob(inputNumber, horizontalCentre), at: [horizontalCentre, 71], d: 24 },
-  { ...levelKnob(inputNumber, horizontalCentre), at: [horizontalCentre, 71], d: 12, onRing: true, scale: [] },
+  { kind: 'html', key: `tape${inputNumber}`, at: [horizontalCentre, 101], width: 34 },
+  { kind: 'text', at: [horizontalCentre, 91], text: 'SEN · MIX', size: 2.3 },
+  { ...sensitivityKnob(inputNumber, horizontalCentre), at: [horizontalCentre, 71], diameter: 24 },
+  { ...levelKnob(inputNumber, horizontalCentre), at: [horizontalCentre, 71], diameter: 12, onRing: true, scale: [] },
   { kind: 'led', label: `input ${inputNumber} has level`, at: [horizontalCentre, 50], colour: 'green', meter: `sig${inputNumber}` },
-  { kind: 'push', key: `a${inputNumber}`, label: `INPUT ${inputNumber} to bus A`, at: [horizontalCentre, 38], d: 10, colour: 'white' },
+  { kind: 'push', key: `a${inputNumber}`, label: `INPUT ${inputNumber} to bus A`, at: [horizontalCentre, 38], diameter: 10, colour: 'white' },
   // The names of the buses below their keys (the yellow names of the M457A: busName).
-  { kind: 'html', key: `bus_a${inputNumber}`, at: [horizontalCentre, 30], w: 30 },
-  { kind: 'push', key: `b${inputNumber}`, label: `INPUT ${inputNumber} to bus B`, at: [horizontalCentre, 20], d: 10, colour: 'white' },
-  { kind: 'html', key: `bus_b${inputNumber}`, at: [horizontalCentre, 12], w: 30 },
+  { kind: 'html', key: `bus_a${inputNumber}`, at: [horizontalCentre, 30], width: 30 },
+  { kind: 'push', key: `b${inputNumber}`, label: `INPUT ${inputNumber} to bus B`, at: [horizontalCentre, 20], diameter: 10, colour: 'white' },
+  { kind: 'html', key: `bus_b${inputNumber}`, at: [horizontalCentre, 12], width: 30 },
 ];
 
 /** Draws a red input selector: any MXL flow but the outputs of the rack. `empty` is what the screen shows with no source (default "<name> —"). Why: the M457 inputs and the M457A EXTERNALs use it. */
@@ -81,7 +81,7 @@ export function mixerModulesHtml(id: string): string {
     Object.assign(values, { [`s${inputNumber}`]: input.sens_db, [`l${inputNumber}`]: input.level_db, [`a${inputNumber}`]: input.a, [`b${inputNumber}`]: input.b });
     html[`bus_a${inputNumber}`] = `<span class="pm-bus" data-pm-bus="a">${escapeMarkup(busName('a'))}</span>`;
     html[`bus_b${inputNumber}`] = `<span class="pm-bus" data-pm-bus="b">${escapeMarkup(busName('b'))}</span>`;
-    html[`tape${inputNumber}`] = maskingTape(tapes, `${id}.${inputNumber}`, '', { cls: 'pm-tape' });
+    html[`tape${inputNumber}`] = maskingTape(tapes, `${id}.${inputNumber}`, '', { className: 'pm-tape' });
     html[`in${inputNumber}`] = pick(`data-pm-mixer="${id}" data-pm-input="${inputNumber}"`, input.flow, input.label, `INPUT ${inputNumber}`);
   });
   const mixerNumber = id.split('.')[1], first = mixerNumber ? (Number(mixerNumber) - 1) * 4 : 0;
@@ -91,7 +91,7 @@ export function mixerModulesHtml(id: string): string {
   return `<div class="ir-slot pm-slot" data-rack-units="4" style="--rack-units:4">
     <section class="wbs-mod ir-mod pm-mod" data-pm="${id}" aria-label="${escapeMarkup(name)}" title="${escapeMarkup(mixer.error || `M457 4×2 Pre-Mixer (1975|8), channels ${first + 1} to ${first + 4}: onto summing buses A and B`)}">
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M457</span></div>
-      <div class="wbs-mod-grp ir-panel-grp${premix.online ? '' : ' ir-idle'}">${panelHtml({ id }, { w: 4 * STRIP, top: 128, bottom: 8, items }, values, html)}</div>
+      <div class="wbs-mod-grp ir-panel-grp${premix.online ? '' : ' ir-idle'}">${panelHtml({ id }, { width: 4 * STRIP, top: 128, bottom: 8, items }, values, html)}</div>
       <div class="wbs-mod-does">${mixer.error ? `<span class="pm-err">${escapeMarkup(mixer.error)}</span>` : 'PRE-MIXER'}</div>
     </section></div>`;
 }

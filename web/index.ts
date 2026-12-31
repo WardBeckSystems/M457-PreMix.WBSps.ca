@@ -14,7 +14,7 @@
 
 import { patchRack } from '../../src/modules/rack-patch';
 import { installKnobDefs, toT, fromT, moveVane, fitVus, type PanelKnob } from '../../src/modules/insert-rack';
-import { knobDragT, wheelT } from '../../src/modules/knob-drag';
+import { knobDragTravel, wheelTravel } from '../../src/modules/knob-drag';
 import { racks } from '../../src/audio/engine/racks';
 import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
 import { premix, MIXERS, busName, setBusName, BUS_NAMES, type Bus, type MixerId } from './premix';
@@ -67,7 +67,7 @@ export class PremixView {
       if (nameScreen) {
         const bus = nameScreen.dataset.pmBusName as 'a' | 'b';
         openDotKeyboard({
-          title: `CHANNEL ${bus.toUpperCase()} NAME`, value: BUS_NAMES[bus] ?? '', max: 8, words: Object.values(BUS_NAMES),
+          title: `CHANNEL ${bus.toUpperCase()} NAME`, value: BUS_NAMES[bus] ?? '', maximum: 8, words: Object.values(BUS_NAMES),
           done: (name) => {
             setBusName(bus, name);
             this.element.querySelectorAll<HTMLElement>(`[data-pm-bus-name="${bus}"]`).forEach((screen) => setDotName(screen, busName(bus), 8, 'yellow'));
@@ -123,7 +123,7 @@ export class PremixView {
     const found = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
     if (!found) return;
     this.dragging = true;
-    knobDragT(pointerEvent, knob, found.knob, toT(found.knob, found.now), (travel) => this.turn(knob, travel), () => { this.dragging = false; this.render(); });
+    knobDragTravel(pointerEvent, knob, found.knob, toT(found.knob, found.now), (travel) => this.turn(knob, travel), () => { this.dragging = false; this.render(); });
   }
 
   /** Turns a knob by the wheel: 1 % a notch, or a step. */
@@ -133,7 +133,7 @@ export class PremixView {
     const found = knobOf(knob.dataset.irMod!, knob.dataset.irKey!);
     if (!found) return;
     wheelEvent.preventDefault();
-    const travelChange = wheelT(wheelEvent, found.knob);
+    const travelChange = wheelTravel(wheelEvent, found.knob);
     if (travelChange) this.turn(knob, toT(found.knob, found.now) + travelChange);
   }
 

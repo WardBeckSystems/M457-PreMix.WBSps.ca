@@ -16,7 +16,7 @@ import { STRIP, pick } from './M457';
 
 /** Makes the MASTER LEVEL knob of channel `channel`. Why: the face and the view (turn, wheel) need the same knob. */
 export const masterKnob = (channel: 'a' | 'b', horizontalCentre: number): PanelKnob => ({
-  kind: 'knob', key: `lv_${channel}`, label: `MASTER LEVEL ${channel.toUpperCase()}`, at: [horizontalCentre, 28], d: 12, min: -60, max: 10, step: 0.5, unit: 'dB',
+  kind: 'knob', key: `lv_${channel}`, label: `MASTER LEVEL ${channel.toUpperCase()}`, at: [horizontalCentre, 28], diameter: 12, minimum: -60, maximum: 10, step: 0.5, unit: 'dB',
   scale: [[-60, 'OFF'], [-20, '-20'], [0, '0'], [10, '+10']], fmt: (level) => (level <= -60 ? 'OFF' : `${level > 0 ? '+' : ''}${level.toFixed(1)} dB`),
 });
 
@@ -27,21 +27,21 @@ const channelItems = (channel: 'a' | 'b'): PanelItem[] => {
   const horizontalCentre = STRIP / 2, letter = channel.toUpperCase();
   return [
     // The name screen is as wide as the UNITY INPUT screen (user, 2026-12-13: "always sticky east west").
-    { kind: 'html', key: `name_${channel}`, at: [horizontalCentre, 124], w: 34 },
+    { kind: 'html', key: `name_${channel}`, at: [horizontalCentre, 124], width: 34 },
     // The VU on the left, and SW10 (MIX / EXTERNAL) next to it.
-    { kind: 'vu', at: [horizontalCentre - 7, 116 - VU_HEIGHT / 2], w: VU_WIDTH, h: VU_HEIGHT, meter: `vu_${channel}` },
-    { kind: 'push', key: `src_${channel}`, label: `CHANNEL ${letter}: the M457s' bus ${letter}`, at: [horizontalCentre + 11, 106], d: 7, colour: 'black', value: 0 },
-    { kind: 'text', at: [horizontalCentre + 11, 99.8], s: 'MIX', size: 2.2 },
-    { kind: 'push', key: `src_${channel}`, label: `CHANNEL ${letter}: the EXTERNAL input`, at: [horizontalCentre + 11, 88], d: 7, colour: 'black', value: 1 },
-    { kind: 'text', at: [horizontalCentre + 11, 81.8], s: 'EXT', size: 2.2 },
+    { kind: 'vu', at: [horizontalCentre - 7, 116 - VU_HEIGHT / 2], width: VU_WIDTH, height: VU_HEIGHT, meter: `vu_${channel}` },
+    { kind: 'push', key: `src_${channel}`, label: `CHANNEL ${letter}: the M457s' bus ${letter}`, at: [horizontalCentre + 11, 106], diameter: 7, colour: 'black', value: 0 },
+    { kind: 'text', at: [horizontalCentre + 11, 99.8], text: 'MIX', size: 2.2 },
+    { kind: 'push', key: `src_${channel}`, label: `CHANNEL ${letter}: the EXTERNAL input`, at: [horizontalCentre + 11, 88], diameter: 7, colour: 'black', value: 1 },
+    { kind: 'text', at: [horizontalCentre + 11, 81.8], text: 'EXT', size: 2.2 },
     // The legend of the EXTERNAL input tells what it is (user, 2026-12-06: "this should be silk screen 'Unity Input'").
-    { kind: 'text', at: [horizontalCentre, 57], s: 'UNITY INPUT', size: 2.1 },
-    { kind: 'html', key: `ext_${channel}`, at: [horizontalCentre, 50], w: 34 },
-    masterKnob(channel, horizontalCentre), { kind: 'text', at: [horizontalCentre, 12.5], s: 'MASTER LEVEL', size: 2.1 },
+    { kind: 'text', at: [horizontalCentre, 57], text: 'UNITY INPUT', size: 2.1 },
+    { kind: 'html', key: `ext_${channel}`, at: [horizontalCentre, 50], width: 34 },
+    masterKnob(channel, horizontalCentre), { kind: 'text', at: [horizontalCentre, 12.5], text: 'MASTER LEVEL', size: 2.1 },
   ];
 };
 /** Makes the panel of channel `channel`. Why: each channel is its own module (user, 2026-12-06: "2 modules"). */
-export const masterPanel = (channel: 'a' | 'b'): Panel => ({ w: STRIP, top: 128, bottom: 8, items: channelItems(channel) });
+export const masterPanel = (channel: 'a' | 'b'): Panel => ({ width: STRIP, top: 128, bottom: 8, items: channelItems(channel) });
 
 /** Draws the two modules of the M457A. Why: index.ts puts them after the M457s. */
 export function masterModulesHtml(): string {

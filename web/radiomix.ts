@@ -7,7 +7,7 @@
  */
 import { patchRack } from '../../src/modules/rack-patch';
 import { installKnobDefs, toT, fromT } from '../../src/modules/insert-rack';
-import { knobDragT, wheelT } from '../../src/modules/knob-drag';
+import { knobDragTravel, wheelTravel } from '../../src/modules/knob-drag';
 import { racks } from '../../src/audio/engine/racks';
 import { drawWhenShown } from '../../src/modules/visible-loop';
 import { radio } from './radio';
@@ -43,13 +43,13 @@ export class RadioMixView {
       if (!knob || !radio.online) return;
       this.dragging = true;
       const radioNumber = Number(knob.closest<HTMLElement>('[data-rm-n]')?.dataset.rmN ?? 1);
-      knobDragT(pointerEvent, knob, radioKnob, toT(radioKnob, radio.state(radioNumber).level_db), (travel) => this.turn(radioNumber, knob, travel), () => { this.dragging = false; this.render(); });
+      knobDragTravel(pointerEvent, knob, radioKnob, toT(radioKnob, radio.state(radioNumber).level_db), (travel) => this.turn(radioNumber, knob, travel), () => { this.dragging = false; this.render(); });
     });
     this.element.addEventListener('wheel', (wheelEvent) => {
       const knob = (wheelEvent.target as HTMLElement).closest<HTMLElement>('.ir-knob[data-ir-mod]');
       if (!knob || !radio.online) return;
       wheelEvent.preventDefault();
-      const radioNumber = Number(knob.closest<HTMLElement>('[data-rm-n]')?.dataset.rmN ?? 1), change = wheelT(wheelEvent, radioKnob);
+      const radioNumber = Number(knob.closest<HTMLElement>('[data-rm-n]')?.dataset.rmN ?? 1), change = wheelTravel(wheelEvent, radioKnob);
       if (change) this.turn(radioNumber, knob, toT(radioKnob, radio.state(radioNumber).level_db) + change);
     }, { passive: false });
     return this;

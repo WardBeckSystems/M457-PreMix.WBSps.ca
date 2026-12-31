@@ -21,28 +21,28 @@ import { escapeMarkup } from '../../src/core/escape-markup';
 /** The big LEVEL knob. Why: the face and the view (turn, wheel) need the same knob. */
 export const radioKnob: PanelKnob = {
   // A plain big knob (no wings: the key is not a gain word and there is no unit), its legends outside the skirt, no ticks (the legends mark the steps).
-  kind: 'knob', key: 'main', label: 'LEVEL', at: [STRIP, 62], d: 40, min: -60, max: 10, step: 0.5, scaleRadius: 27, ticks: 1, cap: 'black',
+  kind: 'knob', key: 'main', label: 'LEVEL', at: [STRIP, 62], diameter: 40, minimum: -60, maximum: 10, step: 0.5, scaleRadius: 27, ticks: 1, cap: 'black',
   scale: [[-60, 'OFF'], [-50, '-50'], [-40, '-40'], [-30, '-30'], [-20, '-20'], [-10, '-10'], [0, '0'], [10, '+10']], fmt: (level) => (level <= -60 ? 'OFF' : `${level > 0 ? '+' : ''}${level.toFixed(1)} dB`),
 };
 
 /** The panel of the module: two strips wide. */
 export const radioPanel = (): Panel => {
   const items: PanelItem[] = [
-    { kind: 'text', at: [STRIP / 2, 122], s: 'INPUT A', size: 2.3 }, { kind: 'text', at: [STRIP * 1.5, 122], s: 'INPUT B', size: 2.3 },
-    { kind: 'html', key: 'flow_a', at: [STRIP / 2, 113], w: 34 }, { kind: 'html', key: 'flow_b', at: [STRIP * 1.5, 113], w: 34 },
+    { kind: 'text', at: [STRIP / 2, 122], text: 'INPUT A', size: 2.3 }, { kind: 'text', at: [STRIP * 1.5, 122], text: 'INPUT B', size: 2.3 },
+    { kind: 'html', key: 'flow_a', at: [STRIP / 2, 113], width: 34 }, { kind: 'html', key: 'flow_b', at: [STRIP * 1.5, 113], width: 34 },
     // the INPUT switch: an interlocked pair, as an early radio console had
-    { kind: 'push', key: 'input', label: 'INPUT A: the knob works input A', at: [STRIP / 2, 98], d: 9, colour: 'black', value: 0 },
-    { kind: 'push', key: 'input', label: 'INPUT B: the knob works input B', at: [STRIP * 1.5, 98], d: 9, colour: 'black', value: 1 },
-    { kind: 'text', at: [STRIP, 99], s: 'INPUT', size: 2.4 },
-    { kind: 'text', at: [STRIP / 2, 90], s: 'A', size: 2.6 }, { kind: 'text', at: [STRIP * 1.5, 90], s: 'B', size: 2.6 },
-    radioKnob, { kind: 'text', at: [STRIP, 33], s: 'LEVEL', size: 2.4 },
-    { kind: 'push', key: 'm1', label: 'M1: feed output M1', at: [STRIP * 0.55, 20], d: 9, colour: 'white' },
-    { kind: 'push', key: 'm2', label: 'M2: feed output M2', at: [STRIP * 1.45, 20], d: 9, colour: 'white' },
-    { kind: 'text', at: [STRIP * 0.55, 12.5], s: 'M1', size: 2.4 }, { kind: 'text', at: [STRIP * 1.45, 12.5], s: 'M2', size: 2.4 },
-    { kind: 'push', key: 'phone', label: 'PHONE: hear this input in the headphones, before the knob', at: [STRIP, 20], d: 9, colour: 'red' },
-    { kind: 'text', at: [STRIP, 12.5], s: 'PHONE', size: 2.2 },
+    { kind: 'push', key: 'input', label: 'INPUT A: the knob works input A', at: [STRIP / 2, 98], diameter: 9, colour: 'black', value: 0 },
+    { kind: 'push', key: 'input', label: 'INPUT B: the knob works input B', at: [STRIP * 1.5, 98], diameter: 9, colour: 'black', value: 1 },
+    { kind: 'text', at: [STRIP, 99], text: 'INPUT', size: 2.4 },
+    { kind: 'text', at: [STRIP / 2, 90], text: 'A', size: 2.6 }, { kind: 'text', at: [STRIP * 1.5, 90], text: 'B', size: 2.6 },
+    radioKnob, { kind: 'text', at: [STRIP, 33], text: 'LEVEL', size: 2.4 },
+    { kind: 'push', key: 'm1', label: 'M1: feed output M1', at: [STRIP * 0.55, 20], diameter: 9, colour: 'white' },
+    { kind: 'push', key: 'm2', label: 'M2: feed output M2', at: [STRIP * 1.45, 20], diameter: 9, colour: 'white' },
+    { kind: 'text', at: [STRIP * 0.55, 12.5], text: 'M1', size: 2.4 }, { kind: 'text', at: [STRIP * 1.45, 12.5], text: 'M2', size: 2.4 },
+    { kind: 'push', key: 'phone', label: 'PHONE: hear this input in the headphones, before the knob', at: [STRIP, 20], diameter: 9, colour: 'red' },
+    { kind: 'text', at: [STRIP, 12.5], text: 'PHONE', size: 2.2 },
   ];
-  return { w: STRIP * 2, top: 128, bottom: 8, items };
+  return { width: STRIP * 2, top: 128, bottom: 8, items };
 };
 
 /** Draws the module (two strips wide, one section). Why: radiomix.ts puts it in the rack. */
