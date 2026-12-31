@@ -281,31 +281,7 @@ Hold the model number M457 for 0.6 s: the board opens.
 <!-- made:use -->
 Open the XTM at [#radiomix](https://xtm.wbsps.ca/#radiomix) and [#premix](https://xtm.wbsps.ca/#premix). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
-**M450 Radio Mixer**
-
-1. PICK the source at INPUT A.
-2. PICK the source at INPUT B.
-3. PUSH the INPUT key you want.
-4. TURN LEVEL to set the output.
-5. PUSH M1 or M2 to send it on.
-6. PUSH PHONE to listen first.
-7. LISTEN in the headphones.
-
-**M457 Pre-Mixer Module**
-
-1. PICK the source at INPUT 1.
-2. TURN SEN to line up the level.
-3. TURN MIX to set the mix.
-4. PUSH the key above A until it lights.
-5. WATCH the green lamp light with the sound.
-
-**M457A Pre-Mixer Master Module**
-
-1. PUSH the key above MIX.
-2. TURN MASTER LEVEL to set the output.
-3. PICK a source at UNITY INPUT.
-4. PUSH EXT to hear that source instead.
-5. WATCH the needle. 0 is −20 dBFS.
+The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
 
 Use it to mix a few sources into one or two outputs, without the big console. Put each source on an INPUT, set the
