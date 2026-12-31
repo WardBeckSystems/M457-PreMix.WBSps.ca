@@ -491,6 +491,8 @@ mod tests {
     #[test]
     fn a_pass_writes_every_sample_of_an_input_onto_the_bus_and_the_master() {
         const FRAMES: usize = 480;
+        // The rings of a test are in a folder of its own (wbs_log::test_folder), not in one that two programs share.
+        std::env::remove_var("WBS_SHM_BASE");
         let media = engine();
         let id = "wbs-premix-test-input";
         let source = Arc::new(MxlFlow::new(&media.shared_memory_base_folder(), &media.domain_id(), id, id, RATE, 1, 480_000, 256, "rack"));
