@@ -6,7 +6,7 @@
 //! worker.rs.
 
 use crate::{LEVEL_RANGE, SENSITIVITY_RANGE};
-use wbs_rackio::MAX_CHANNELS as MAXIMUM_CHANNELS;
+use wbs_rackio::MAXIMUM_CHANNELS as MAXIMUM_CHANNELS;
 
 /// Gives the gain of a LEVEL in decibels. The bottom of the range is off; the top is +10 decibels. Why: MIXER LEVEL
 /// and MASTER LEVEL use this law.

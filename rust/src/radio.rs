@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::lead::Lead;
-use wbs_rackio::{lock, peaks, Reader, MAX_CHANNELS, RING_S};
+use wbs_rackio::{lock, peaks, Reader, MAXIMUM_CHANNELS, RING_SECONDS};
 
 /// How many M450 fill the bucket.
 pub const INSTANCES: usize = 10;
@@ -226,10 +226,10 @@ fn ensure_out(instance: usize, slot: usize, channel_count: usize) -> Arc<MxlFlow
     }
     let media_engine = engine();
     let transmitter = Arc::new(MxlFlow::new(
-        &media_engine.shm_base_dir(), &media_engine.domain_id(), &output_id(instance, slot), &output_label(instance, slot), RATE_HERTZ, channel_count, RATE_HERTZ as usize * RING_S, 256, "rack",
+        &media_engine.shared_memory_base_folder(), &media_engine.domain_id(), &output_id(instance, slot), &output_label(instance, slot), RATE_HERTZ, channel_count, RATE_HERTZ as usize * RING_SECONDS, 256, "rack",
     ));
     wbs_mxl::register_flow(transmitter.clone());
-    wbs_log::info("radiomix", &format!("writing {} ({channel_count} ch)", output_id(instance, slot)));
+    wbs_log::information("radiomix", &format!("writing {} ({channel_count} ch)", output_id(instance, slot)));
     state.transmitters[slot] = Some(transmitter.clone());
     transmitter
 }
@@ -273,7 +273,7 @@ fn radio_loop(instance: usize) {
                 }
                 let name = ["INPUT A", "INPUT B"][index];
                 match Reader::open(&receiver.source) {
-                    Some(reader) if (1..=MAX_CHANNELS).contains(&reader.channels()) => {
+                    Some(reader) if (1..=MAXIMUM_CHANNELS).contains(&reader.channels()) => {
                         if reader.rate() != RATE_HERTZ {
                             problems.push(format!("{name}: {} Hz (the bucket runs at 48 kHz)", reader.rate()));
                         }
@@ -284,7 +284,7 @@ fn radio_loop(instance: usize) {
                         drop(state);
                         receiver.reader = Some(reader);
                     }
-                    Some(reader) => problems.push(format!("{name}: {} channels (1 ... {MAX_CHANNELS})", reader.channels())),
+                    Some(reader) => problems.push(format!("{name}: {} channels (1 ... {MAXIMUM_CHANNELS})", reader.channels())),
                     None => problems.push(format!("{name}: {} not found", receiver.source)),
                 }
             }

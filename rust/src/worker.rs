@@ -13,7 +13,7 @@ use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::block_loop::{self, BlockWorker, Every, Seen};
 use wbs_rackio::lead::Lead;
 use wbs_rackio::pace::{loud64, Pace, MIXER_REST};
-use wbs_rackio::{lock, peaks, Reader, MAX_BLOCK, MAX_CHANNELS, RING_S};
+use wbs_rackio::{lock, peaks, Reader, MAXIMUM_BLOCK, MAXIMUM_CHANNELS, RING_SECONDS};
 
 /// The sample rate of the rack, hertz. Why: an input at another rate is reported as an error.
 const RATE: u32 = 48000;
@@ -28,7 +28,7 @@ pub(crate) struct Receiver {
 }
 
 impl Receiver {
-    /// Gives the samples ready to read (at most MAX_BLOCK; a receiver that falls behind skips forward). A lost flow
+    /// Gives the samples ready to read (at most MAXIMUM_BLOCK; a receiver that falls behind skips forward). A lost flow
     /// closes the reader.
     pub(crate) fn available(&mut self) -> usize {
         let Some(reader) = &self.reader else { return 0 };
@@ -36,25 +36,25 @@ impl Receiver {
             self.reader = None;
             return 0;
         };
-        let ring_length = reader.len().max(1);
+        let ring_length = reader.ring_length().max(1);
         let mut available = (head + ring_length - self.cursor) % ring_length;
-        if available > MAX_BLOCK {
-            self.cursor = (head + ring_length - MAX_BLOCK) % ring_length;
-            available = MAX_BLOCK;
+        if available > MAXIMUM_BLOCK {
+            self.cursor = (head + ring_length - MAXIMUM_BLOCK) % ring_length;
+            available = MAXIMUM_BLOCK;
         }
         available
     }
     /// Lets all but the newest `sample_count` samples go. Why: what waited in a receiver while it was not the clock is
     /// old audio.
     pub(crate) fn keep(&mut self, sample_count: usize) {
-        if let Some((head, ring_length)) = self.reader.as_ref().and_then(|reader| reader.head().map(|head| (head, reader.len().max(1)))) {
+        if let Some((head, ring_length)) = self.reader.as_ref().and_then(|reader| reader.head().map(|head| (head, reader.ring_length().max(1)))) {
             self.cursor = (head + ring_length - sample_count.min(ring_length)) % ring_length;
         }
     }
     /// Reads `sample_count` samples of each channel as f64, and moves the cursor on.
     pub(crate) fn take(&mut self, sample_count: usize) -> Vec<Vec<f64>> {
         let Some(reader) = &self.reader else { return Vec::new() };
-        let ring_length = reader.len().max(1);
+        let ring_length = reader.ring_length().max(1);
         let channels = reader.read(self.cursor, sample_count);
         self.cursor = (self.cursor + sample_count) % ring_length;
         channels.into_iter().map(|channel| channel.into_iter().map(f64::from).collect()).collect()
@@ -103,18 +103,18 @@ fn ensure_out(slot: usize, channel_count: usize) -> Arc<MxlFlow> {
     };
     let media_engine = engine();
     let transmitter = Arc::new(MxlFlow::new(
-        &media_engine.shm_base_dir(),
+        &media_engine.shared_memory_base_folder(),
         &media_engine.domain_id(),
         &id,
         &label,
         RATE,
         channel_count,
-        RATE as usize * RING_S,
+        RATE as usize * RING_SECONDS,
         256,
         "rack",
     ));
     wbs_mxl::register_flow(transmitter.clone());
-    wbs_log::info("premix", &format!("writing {id} ({channel_count} ch)"));
+    wbs_log::information("premix", &format!("writing {id} ({channel_count} ch)"));
     rack_state.transmitters[slot] = Some(transmitter.clone());
     transmitter
 }
@@ -128,7 +128,7 @@ pub(crate) fn frames(receivers: &mut [Receiver], lead: &mut Lead, now: Instant) 
     let available: Vec<Option<usize>> =
         receivers.iter_mut().map(|receiver| if receiver.reader.is_some() { Some(receiver.available()) } else { None }).collect();
     let lead_before = lead.at();
-    let frame_count = lead.frames(&available, MAX_BLOCK, now);
+    let frame_count = lead.frames(&available, MAXIMUM_BLOCK, now);
     if let Some(lead_index) = lead.at().filter(|_| lead.at() != lead_before) {
         receivers[lead_index].keep(frame_count);
     }
@@ -295,7 +295,7 @@ fn open_receiver(receiver_index: usize, receiver: &mut Receiver, problems: &mut 
         format!("EXTERNAL {}", ["A", "B"][receiver_index - 8])
     };
     match Reader::open(&receiver.source) {
-        Some(reader) if (1..=MAX_CHANNELS).contains(&reader.channels()) => {
+        Some(reader) if (1..=MAXIMUM_CHANNELS).contains(&reader.channels()) => {
             if reader.rate() != RATE {
                 problems.push(format!("{name}: {} Hz (the bucket runs at 48 kHz)", reader.rate()));
             }
@@ -310,7 +310,7 @@ fn open_receiver(receiver_index: usize, receiver: &mut Receiver, problems: &mut 
             drop(rack_state);
             receiver.reader = Some(reader);
         }
-        Some(reader) => problems.push(format!("{name}: {} channels (1 … {MAX_CHANNELS})", reader.channels())),
+        Some(reader) => problems.push(format!("{name}: {} channels (1 … {MAXIMUM_CHANNELS})", reader.channels())),
         None => problems.push(format!("{name}: {} not found", receiver.source)),
     }
 }
@@ -493,7 +493,7 @@ mod tests {
         const FRAMES: usize = 480;
         let media = engine();
         let id = "wbs-premix-test-input";
-        let source = Arc::new(MxlFlow::new(&media.shm_base_dir(), &media.domain_id(), id, id, RATE, 1, 480_000, 256, "rack"));
+        let source = Arc::new(MxlFlow::new(&media.shared_memory_base_folder(), &media.domain_id(), id, id, RATE, 1, 480_000, 256, "rack"));
         source.birth();
         source.set_clock_locked(false);
         wbs_mxl::register_flow(source.clone());

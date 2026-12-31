@@ -4,7 +4,7 @@
 //!
 //! Why a separate file: the plugin contract of the Tap (`wbs_plugin`) is one job. Used by: lib.rs (`plug`).
 
-use wbs_plugin::reply::loads_obj;
+use wbs_plugin::reply::loads_object;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
 /// The PRE-MIXERS plugin. Why: the Tap host routes /api/premix to it.
@@ -37,8 +37,8 @@ impl Plugin for PremixPlugin {
     /// Answers POST /api/premix.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
-            "/api/premix" => Some(loads_obj(body).and_then(|object| crate::post(&object)).map(|reply| json_reply(&reply))),
-            "/api/radiomix" => Some(loads_obj(body).and_then(|object| crate::radio::post(&object)).map(|reply| json_reply(&reply))),
+            "/api/premix" => Some(loads_object(body).and_then(|object| crate::post(&object)).map(|reply| json_reply(&reply))),
+            "/api/radiomix" => Some(loads_object(body).and_then(|object| crate::radio::post(&object)).map(|reply| json_reply(&reply))),
             _ => None,
         }
     }
@@ -134,8 +134,8 @@ fn hop_in(state: &serde_json::Value, flow: &str) -> Option<wbs_plugin::path::Hop
 ///
 /// Why: IS-07, IS-12 (the NMOS (Networked Media Open Specifications) event and control interfaces), the API
 /// (application programming interface) card and LOGIC read and set the rack through these parameters.
-pub fn params() -> Vec<wbs_plugin::params::Param> {
-    use wbs_plugin::params::Param;
+pub fn params() -> Vec<wbs_plugin::params::Parameter> {
+    use wbs_plugin::params::Parameter;
     const MODULE: &str = "premix";
     const ENDPOINT: &str = "/api/premix";
     let (sensitivity_range, level_range) = (crate::SENSITIVITY_RANGE, crate::LEVEL_RANGE);
@@ -150,20 +150,20 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
             );
             let body = |body_key: &str| format!(r#"{{"id": "{id}", "input": {input_number}, "{body_key}": $v}}"#);
             parameters.push(
-                Param::number(MODULE, format!("{path}/sens"), format!("{label} · SENSITIVITY"), sensitivity_range[0], sensitivity_range[1], "dB", 0.1)
+                Parameter::number(MODULE, format!("{path}/sens"), format!("{label} · SENSITIVITY"), sensitivity_range[0], sensitivity_range[1], "dB", 0.1)
                     .read(ENDPOINT, format!("{pointer}/sens_db"))
                     .write(ENDPOINT, body("sens_db")),
             );
             parameters.push(
-                Param::number(MODULE, format!("{path}/level"), format!("{label} · LEVEL"), level_range[0], level_range[1], "dB", 0.1)
+                Parameter::number(MODULE, format!("{path}/level"), format!("{label} · LEVEL"), level_range[0], level_range[1], "dB", 0.1)
                     .read(ENDPOINT, format!("{pointer}/level_db"))
                     .write(ENDPOINT, body("level_db"))
                     .on_air(),
             );
-            parameters.push(Param::boolean(MODULE, format!("{path}/a"), format!("{label} · A")).read(ENDPOINT, format!("{pointer}/a")).write(ENDPOINT, body("a")).on_air());
-            parameters.push(Param::boolean(MODULE, format!("{path}/b"), format!("{label} · B")).read(ENDPOINT, format!("{pointer}/b")).write(ENDPOINT, body("b")).on_air());
+            parameters.push(Parameter::boolean(MODULE, format!("{path}/a"), format!("{label} · A")).read(ENDPOINT, format!("{pointer}/a")).write(ENDPOINT, body("a")).on_air());
+            parameters.push(Parameter::boolean(MODULE, format!("{path}/b"), format!("{label} · B")).read(ENDPOINT, format!("{pointer}/b")).write(ENDPOINT, body("b")).on_air());
             parameters.push(
-                Param::text(MODULE, format!("{path}/input"), format!("{label} · SOURCE")).read(ENDPOINT, format!("{pointer}/flow")).write(ENDPOINT, body("flow")).on_air(),
+                Parameter::text(MODULE, format!("{path}/input"), format!("{label} · SOURCE")).read(ENDPOINT, format!("{pointer}/flow")).write(ENDPOINT, body("flow")).on_air(),
             );
         }
     }
@@ -171,14 +171,14 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
         let (path, label, pointer) = (format!("premix/master/{channel}"), format!("M457A MASTER {}", channel.to_uppercase()), format!("/master/{channel}"));
         let body = |body_key: &str| format!(r#"{{"id": "M457A", "ch": "{channel}", "{body_key}": $v}}"#);
         parameters.push(
-            Param::options(MODULE, format!("{path}/source"), format!("{label} · SOURCE"), &["mix", "ext"])
+            Parameter::options(MODULE, format!("{path}/source"), format!("{label} · SOURCE"), &["mix", "ext"])
                 .read(ENDPOINT, format!("{pointer}/source"))
                 .write(ENDPOINT, body("source"))
                 .on_air(),
         );
-        parameters.push(Param::text(MODULE, format!("{path}/ext"), format!("{label} · EXT")).read(ENDPOINT, format!("{pointer}/ext")).write(ENDPOINT, body("ext")).on_air());
+        parameters.push(Parameter::text(MODULE, format!("{path}/ext"), format!("{label} · EXT")).read(ENDPOINT, format!("{pointer}/ext")).write(ENDPOINT, body("ext")).on_air());
         parameters.push(
-            Param::number(MODULE, format!("{path}/level"), format!("{label} · LEVEL"), level_range[0], level_range[1], "dB", 0.1)
+            Parameter::number(MODULE, format!("{path}/level"), format!("{label} · LEVEL"), level_range[0], level_range[1], "dB", 0.1)
                 .read(ENDPOINT, format!("{pointer}/level_db"))
                 .write(ENDPOINT, body("level_db"))
                 .on_air(),
