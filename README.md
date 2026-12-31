@@ -97,6 +97,164 @@ and B summing buses. Each input is one module wide. The M457A has two channels (
 mix or an EXTERNAL input to its MASTER LEVEL. The bucket has six N-channel output flows, `wbs-premix-…`. A bus is as
 wide as the widest input on it. The gains move on a 10 ms ramp.
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+- M450 Radio Mixer
+- M457 Pre-Mixer Module
+- M457A Pre-Mixer Master Module
+
+### M450 Radio Mixer
+
+#### What it is for
+
+The M450 is a small mixer for one position: two sources, one large knob and two outputs. Use it where a person needs one level control and no console, such as a news desk.
+
+#### How it works
+
+One of the two inputs goes to the LEVEL knob, and from there to the outputs M1 and M2. PHONE sends the same input to a headphone output, before the knob. Only one input works at a time. The Audio Tap mixes at 48 kHz. The bucket has ten M450 modules, and each has its own three output flows.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **INPUT A** | Selects the flow of input A. |
+| 2 | **INPUT B** | Selects the flow of input B. |
+| 3 | **INPUT keys** | Select the input that you hear, A or B. One releases the other. A is in at the start. |
+| 4 | **LEVEL** | Sets the level to the outputs from OFF to +10 dB. It starts at 0 dB. |
+| 5 | **M1** | Sends the sound to output M1. It starts on. |
+| 6 | **M2** | Sends the sound to output M2. It starts off. |
+| 7 | **PHONE** | Sends the input to the phone output, before LEVEL. |
+| 8 | **Number** | Shows which of the ten mixers this is. |
+
+#### How to put a news desk on the air
+
+1. Pick the microphone at INPUT A.
+2. Turn LEVEL to OFF.
+3. Push A, then M1.
+4. Pick M450 RADIO MIXER with the number and M1 as the source of a console channel.
+5. Turn LEVEL up while the presenter talks.
+
+**Result:** The console channel gets the microphone, and the desk controls its level.
+
+#### How to listen to a source before it goes on the air
+
+1. Pick the source at INPUT B.
+2. Turn LEVEL to OFF.
+3. Push B, then PHONE.
+4. Pick the PHONE flow of this mixer at an INPUT list of the MONITOR bucket.
+
+**Result:** You hear the source in the headphones, and M1 and M2 stay silent.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| INPUT B has a flow, but you do not hear it. | The key A is in. | Push B. |
+| PHONE is in, but the headphones are silent. | PHONE is an output flow. It does not go to the headphones by itself. | Select that flow at the monitor or on a console channel. |
+| A text at the foot shows an error. | The flow does not fit, for example because it does not run at 48 kHz. | Set the sender to 48 kHz. |
+
+#### Good to know
+
+- The face has no meter. Look at the level on the module that takes the output.
+
+### M457 Pre-Mixer Module
+
+#### What it is for
+
+The M457 makes one or two small mixes from up to eight sources before they go to the console. Use it when a group of microphones must use only one or two channels.
+
+#### How it works
+
+Each input goes through SEN and MIX to bus A, to bus B or to both. The Audio Tap makes the sum at 48 kHz. A bus is as wide as its widest input. The first module has inputs 1 to 4, and the second has inputs 5 to 8. Each module has its own flows for A and B. The M457A masters take the buses of the two modules together.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Source screens** | Select the flow of each input. |
+| 2 | **Tape** | Holds the name of the input. Click it to write. |
+| 3 | **SEN** | The outer ring sets the sensitivity from −15 to +15 dB. It starts at 0 dB. |
+| 4 | **MIX** | The inner knob sets the level in the mix from OFF to +10 dB. It starts at 0 dB. |
+| 5 | **Green lamp** | Lights while the input is louder than −50 dBFS. |
+| 6 | **A** | Sends the input to bus A. It starts on. |
+| 7 | **B** | Sends the input to bus B. It starts off. |
+| 8 | **Bus names** | Show the names of the two buses. You write them on the M457A. |
+
+#### How to mix four microphones to one channel
+
+1. Pick a microphone at each of the four inputs.
+2. Ask each person to talk: the green lamp must light.
+3. Turn SEN until all voices have the same level.
+4. Turn MIX for the balance.
+5. Pick the bus A flow of the module on a console channel.
+
+**Result:** One console channel carries the four microphones.
+
+#### How to make a second mix without one source
+
+1. Push B on all inputs but that one.
+2. Pick the bus B flow of the module at the receiver.
+
+**Result:** The receiver hears the mix without that source. Bus A does not change.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The green lamp is dark. | The flow is silent or under −50 dBFS. | Look at the sender, then turn SEN up. |
+| The lamp is lit, but the input is not in the mix. | A and B are both out, or MIX is at OFF. | Push A, and turn MIX to 0 dB. |
+| The mix is too loud when all people talk. | The inputs add up. | Turn MIX of each input down. |
+
+### M457A Pre-Mixer Master Module
+
+#### What it is for
+
+The M457A is the master of one bus of the pre-mixer. Use it to set the level that goes to the console and to read it on a VU meter. It can also put another source in place of the mix.
+
+#### How it works
+
+The master takes the bus of the two M457 modules (MIX) or a flow of its own (EXT). MASTER LEVEL sets the level of the output flow. The first M457A is for bus A and the second is for bus B. The outputs are wbs-premix-master-a and wbs-premix-master-b, made by the Audio Tap.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Name screen** | Holds the name of the bus, 8 characters at most. The keys of the M457 show the same name. |
+| 2 | **VU meter** | Shows the level of the master. 0 VU is −20 dBFS. |
+| 3 | **MIX** | Takes the sum of the bus of the two M457 modules. |
+| 4 | **EXT** | Takes the flow of the UNITY INPUT in place of the mix. |
+| 5 | **UNITY INPUT** | Selects the external flow. A pick here also selects EXT. |
+| 6 | **MASTER LEVEL** | Sets the output level from OFF to +10 dB. It starts at 0 dB. |
+
+#### How to line up the pre-mix
+
+1. Push MIX.
+2. Turn MASTER LEVEL to 0 dB.
+3. Ask the people to talk at a normal level.
+4. Set MIX on the M457 inputs until the needle moves near 0 VU.
+5. Pick the master flow on a console channel.
+
+**Result:** The console gets the pre-mix at its line-up level.
+
+#### How to replace the mix with another source
+
+1. Pick the other flow at UNITY INPUT.
+2. Make sure that EXT is in.
+3. Push MIX to go back.
+
+**Result:** The output carries the other source at the same MASTER LEVEL, and no receiver needs a change.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The mix went away after a pick at UNITY INPUT. | The pick also selects EXT. | Push MIX. |
+| The needle rests, but the M457 has signal. | EXT is in, or no input has the key of this bus. | Push MIX, then push A or B on the inputs. |
+<!-- /made:manual -->
+
 ## Front
 
 <!-- made:front -->

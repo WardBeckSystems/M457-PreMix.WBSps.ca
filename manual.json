@@ -1,0 +1,303 @@
+{
+  "modules": [
+    {
+      "model": "M450",
+      "name": "Radio Mixer",
+      "purpose": "The M450 is a small mixer for one position: two sources, one large knob and two outputs. Use it where a person needs one level control and no console, such as a news desk.",
+      "works": "One of the two inputs goes to the LEVEL knob, and from there to the outputs M1 and M2. PHONE sends the same input to a headphone output, before the knob. Only one input works at a time. The Audio Tap mixes at 48 kHz. The bucket has ten M450 modules, and each has its own three output flows.",
+      "controls": [
+        {
+          "name": "INPUT A",
+          "does": "Selects the flow of input A.",
+          "match": [
+            "[data-rm-flow=\"a\"]"
+          ]
+        },
+        {
+          "name": "INPUT B",
+          "does": "Selects the flow of input B.",
+          "match": [
+            "[data-rm-flow=\"b\"]"
+          ]
+        },
+        {
+          "name": "INPUT keys",
+          "does": "Select the input that you hear, A or B. One releases the other. A is in at the start.",
+          "match": [
+            "[data-ir-key=\"input\"]"
+          ]
+        },
+        {
+          "name": "LEVEL",
+          "does": "Sets the level to the outputs from OFF to +10 dB. It starts at 0 dB.",
+          "match": [
+            "[data-ir-key=\"main\"]"
+          ]
+        },
+        {
+          "name": "M1",
+          "does": "Sends the sound to output M1. It starts on.",
+          "match": [
+            "[data-ir-key=\"m1\"]"
+          ]
+        },
+        {
+          "name": "M2",
+          "does": "Sends the sound to output M2. It starts off.",
+          "match": [
+            "[data-ir-key=\"m2\"]"
+          ]
+        },
+        {
+          "name": "PHONE",
+          "does": "Sends the input to the phone output, before LEVEL.",
+          "match": [
+            "[data-ir-key=\"phone\"]"
+          ]
+        },
+        {
+          "name": "Number",
+          "does": "Shows which of the ten mixers this is.",
+          "match": [
+            ".rm-number"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "put a news desk on the air",
+          "steps": [
+            "Pick the microphone at INPUT A.",
+            "Turn LEVEL to OFF.",
+            "Push A, then M1.",
+            "Pick M450 RADIO MIXER with the number and M1 as the source of a console channel.",
+            "Turn LEVEL up while the presenter talks."
+          ],
+          "result": "The console channel gets the microphone, and the desk controls its level."
+        },
+        {
+          "title": "listen to a source before it goes on the air",
+          "steps": [
+            "Pick the source at INPUT B.",
+            "Turn LEVEL to OFF.",
+            "Push B, then PHONE.",
+            "Pick the PHONE flow of this mixer at an INPUT list of the MONITOR bucket."
+          ],
+          "result": "You hear the source in the headphones, and M1 and M2 stay silent."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "INPUT B has a flow, but you do not hear it.",
+          "cause": "The key A is in.",
+          "remedy": "Push B."
+        },
+        {
+          "sign": "PHONE is in, but the headphones are silent.",
+          "cause": "PHONE is an output flow. It does not go to the headphones by itself.",
+          "remedy": "Select that flow at the monitor or on a console channel."
+        },
+        {
+          "sign": "A text at the foot shows an error.",
+          "cause": "The flow does not fit, for example because it does not run at 48 kHz.",
+          "remedy": "Set the sender to 48 kHz."
+        }
+      ],
+      "notes": [
+        "The face has no meter. Look at the level on the module that takes the output."
+      ]
+    },
+    {
+      "model": "M457",
+      "name": "Pre-Mixer Module",
+      "purpose": "The M457 makes one or two small mixes from up to eight sources before they go to the console. Use it when a group of microphones must use only one or two channels.",
+      "works": "Each input goes through SEN and MIX to bus A, to bus B or to both. The Audio Tap makes the sum at 48 kHz. A bus is as wide as its widest input. The first module has inputs 1 to 4, and the second has inputs 5 to 8. Each module has its own flows for A and B. The M457A masters take the buses of the two modules together.",
+      "controls": [
+        {
+          "name": "Source screens",
+          "does": "Select the flow of each input.",
+          "match": [
+            ".ir-rx-pick + .dm-name",
+            ".ir-rx-pick"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the input. Click it to write.",
+          "match": [
+            ".pm-tape"
+          ]
+        },
+        {
+          "name": "SEN",
+          "does": "The outer ring sets the sensitivity from −15 to +15 dB. It starts at 0 dB.",
+          "match": [
+            "[data-ir-key^=\"s\"]"
+          ]
+        },
+        {
+          "name": "MIX",
+          "does": "The inner knob sets the level in the mix from OFF to +10 dB. It starts at 0 dB.",
+          "match": [
+            "[data-ir-key^=\"l\"]"
+          ]
+        },
+        {
+          "name": "Green lamp",
+          "does": "Lights while the input is louder than −50 dBFS.",
+          "match": [
+            ".ir-led-green"
+          ]
+        },
+        {
+          "name": "A",
+          "does": "Sends the input to bus A. It starts on.",
+          "match": [
+            "[data-ir-key^=\"a\"]"
+          ]
+        },
+        {
+          "name": "B",
+          "does": "Sends the input to bus B. It starts off.",
+          "match": [
+            "[data-ir-key^=\"b\"]"
+          ]
+        },
+        {
+          "name": "Bus names",
+          "does": "Show the names of the two buses. You write them on the M457A.",
+          "match": [
+            ".pm-bus"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "mix four microphones to one channel",
+          "steps": [
+            "Pick a microphone at each of the four inputs.",
+            "Ask each person to talk: the green lamp must light.",
+            "Turn SEN until all voices have the same level.",
+            "Turn MIX for the balance.",
+            "Pick the bus A flow of the module on a console channel."
+          ],
+          "result": "One console channel carries the four microphones."
+        },
+        {
+          "title": "make a second mix without one source",
+          "steps": [
+            "Push B on all inputs but that one.",
+            "Pick the bus B flow of the module at the receiver."
+          ],
+          "result": "The receiver hears the mix without that source. Bus A does not change."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The green lamp is dark.",
+          "cause": "The flow is silent or under −50 dBFS.",
+          "remedy": "Look at the sender, then turn SEN up."
+        },
+        {
+          "sign": "The lamp is lit, but the input is not in the mix.",
+          "cause": "A and B are both out, or MIX is at OFF.",
+          "remedy": "Push A, and turn MIX to 0 dB."
+        },
+        {
+          "sign": "The mix is too loud when all people talk.",
+          "cause": "The inputs add up.",
+          "remedy": "Turn MIX of each input down."
+        }
+      ]
+    },
+    {
+      "model": "M457A",
+      "name": "Pre-Mixer Master Module",
+      "purpose": "The M457A is the master of one bus of the pre-mixer. Use it to set the level that goes to the console and to read it on a VU meter. It can also put another source in place of the mix.",
+      "works": "The master takes the bus of the two M457 modules (MIX) or a flow of its own (EXT). MASTER LEVEL sets the level of the output flow. The first M457A is for bus A and the second is for bus B. The outputs are wbs-premix-master-a and wbs-premix-master-b, made by the Audio Tap.",
+      "controls": [
+        {
+          "name": "Name screen",
+          "does": "Holds the name of the bus, 8 characters at most. The keys of the M457 show the same name.",
+          "match": [
+            ".pm-bus-name"
+          ]
+        },
+        {
+          "name": "VU meter",
+          "does": "Shows the level of the master. 0 VU is −20 dBFS.",
+          "match": [
+            ".ir-vu",
+            "[data-ir-vu]",
+            ".pm-vu"
+          ]
+        },
+        {
+          "name": "MIX",
+          "does": "Takes the sum of the bus of the two M457 modules.",
+          "match": [
+            "CHANNEL A: the M457s' bus A",
+            "CHANNEL B: the M457s' bus B"
+          ]
+        },
+        {
+          "name": "EXT",
+          "does": "Takes the flow of the UNITY INPUT in place of the mix.",
+          "match": [
+            "CHANNEL A: the EXTERNAL input",
+            "CHANNEL B: the EXTERNAL input"
+          ]
+        },
+        {
+          "name": "UNITY INPUT",
+          "does": "Selects the external flow. A pick here also selects EXT.",
+          "match": [
+            "[data-pm-ext]"
+          ]
+        },
+        {
+          "name": "MASTER LEVEL",
+          "does": "Sets the output level from OFF to +10 dB. It starts at 0 dB.",
+          "match": [
+            "[data-ir-key=\"lv_a\"]",
+            "[data-ir-key=\"lv_b\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "line up the pre-mix",
+          "steps": [
+            "Push MIX.",
+            "Turn MASTER LEVEL to 0 dB.",
+            "Ask the people to talk at a normal level.",
+            "Set MIX on the M457 inputs until the needle moves near 0 VU.",
+            "Pick the master flow on a console channel."
+          ],
+          "result": "The console gets the pre-mix at its line-up level."
+        },
+        {
+          "title": "replace the mix with another source",
+          "steps": [
+            "Pick the other flow at UNITY INPUT.",
+            "Make sure that EXT is in.",
+            "Push MIX to go back."
+          ],
+          "result": "The output carries the other source at the same MASTER LEVEL, and no receiver needs a change."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The mix went away after a pick at UNITY INPUT.",
+          "cause": "The pick also selects EXT.",
+          "remedy": "Push MIX."
+        },
+        {
+          "sign": "The needle rests, but the M457 has signal.",
+          "cause": "EXT is in, or no input has the key of this bus.",
+          "remedy": "Push MIX, then push A or B on the inputs."
+        }
+      ]
+    }
+  ]
+}
