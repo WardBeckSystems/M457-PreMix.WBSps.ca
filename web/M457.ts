@@ -19,8 +19,7 @@
 import { maskingTape, tapeStore } from '../../src/modules/masking-tape';
 import type { Panel, PanelItem, PanelKnob } from '../../src/modules/insert-rack';
 import { panelHtml } from '../../src/modules/insert-rack';
-import { racks } from '../../src/audio/engine/racks';
-import { flowOptions } from '../../src/modules/flow-options';
+import { flowOptions, heldOption } from '../../src/modules/flow-options';
 import { premix, OWN, busName, type Mixer } from './premix';
 import { escapeMarkup } from '../../src/core/escape-markup';
 
@@ -67,7 +66,8 @@ const strip = (inputNumber: number, channel: number, horizontalCentre = STRIP / 
 export function pick(attributes: string, current: string, label: string, name: string, empty = `${name} —`): string {
   // The options of the flows are made once and shared by all picks. A closed pick holds only the picked flow (XTM#65).
   const { attribute: selectAttributes, options: optionsHtml } = flowOptions('premix', (flow) => OWN.includes(flow.id), current);
-  const lost = current && !racks.flows.some((flow) => flow.id === current) ? `<option value="${escapeMarkup(current)}" selected>${escapeMarkup(label || current)}</option>` : '';
+  // a source that is not in the list stays picked: its name and GONE, never its id (src/modules/flow-options.ts, XTM issue 444)
+  const lost = heldOption('premix', current, label, 8, 2).option;
   return `<select class="ir-rx-pick"${selectAttributes} ${attributes} data-dm-cols="8" data-dm-rows="2" aria-label="${escapeMarkup(`${name} source`)}"${premix.online ? '' : ' disabled title="Start the Ward-Beck Audio Tap: it does the mixing"'}><option value="">${premix.online ? empty : 'no TAP'}</option>${lost}${optionsHtml}</select>`;
 }
 
