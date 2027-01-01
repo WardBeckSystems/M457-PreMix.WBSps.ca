@@ -919,7 +919,7 @@ source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=e88b7
 
 [[package]]
 name = "wbs-premix"
-version = "26.12.30"
+version = "26.12.31"
 dependencies = [
  "schemars",
  "serde",
